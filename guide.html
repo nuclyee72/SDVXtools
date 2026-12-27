@@ -33,6 +33,7 @@ ol > li::before { content: counter(n); position: absolute; left: 0; top: -1px; w
 dt { font-weight: 600; }
 dd { color: var(--dim); }
 dl > div { margin-bottom: 16px; }
+[hidden] { display: none !important; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-weight: 600; vertical-align: middle; }
 .chip svg { width: 18px; height: 18px; }
@@ -161,10 +162,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 <h2><span lang="en">Your data</span><span lang="ko">개인정보</span></h2>
 <p class="dim"><span lang="en">Your ID, password and cookies are never read or stored here. This only starts VADDICT’s official updater, which sends your play data to VADDICT.</span><span lang="ko">아이디, 비밀번호, 쿠키는 읽거나 저장하지 않습니다. VADDICT 공식 갱신 코드를 실행할 뿐이며, 플레이 데이터는 그 코드가 VADDICT로 보냅니다.</span></p>
-<a class="btn" href="./" style="margin-top:28px"><span lang="en">Open SDVX Charts</span><span lang="ko">SDVX Charts 열기</span></a>
+<a id="home" class="btn" href="./" style="margin-top:28px"><span lang="en">Open SDVX Charts</span><span lang="ko">SDVX Charts 열기</span></a>
 </main>
 <script>
-const root = document.documentElement, ua = navigator.userAgent;
+const root = document.documentElement, ua = navigator.userAgent, framed = window !== top;
+document.getElementById('home').hidden = framed;
 const buttons = [...document.querySelectorAll('[data-set]')];
 function setOs(os) {
   root.dataset.os = os;
@@ -190,7 +192,8 @@ document.querySelector('a[href$=".user.js"]').onclick = async (e) => {
   e.preventDefault();
   const { href } = e.currentTarget;
   await Promise.race([updated, new Promise((done) => setTimeout(done, 4000))]);
-  location.href = href;
+  // 앱의 창 안에서는 Tampermonkey가 설치 링크를 알아채지 못하므로 새 탭으로 엽니다.
+  if (framed) window.open(href, '_blank'); else location.href = href;
 };
 
 root.lang = navigator.language.startsWith('ko') ? 'ko' : 'en';

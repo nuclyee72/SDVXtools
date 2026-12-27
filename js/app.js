@@ -305,9 +305,12 @@ function openViewer(title, url) {
   f.title = title;
   f.referrerPolicy = 'origin';
   f.src = url;
-  // 뷰어의 돌아가기 버튼은 이전 사이트(이 앱의 도메인)로 이동합니다. 그때 창을 닫습니다.
+  // 뷰어의 돌아가기 버튼은 이전 사이트(이 앱의 도메인)로 이동합니다. 그때 창을 닫습니다(이 앱의 가이드를 연 경우는 제외).
   f.onload = () => {
-    try { if (f.contentWindow.location.origin === location.origin) sheet.close(viewer); } catch { /* sdvx.in을 보는 중 */ }
+    try {
+      const at = f.contentWindow.location;
+      if (at.origin === location.origin && at.href !== f.src) sheet.close(viewer);
+    } catch { /* sdvx.in을 보는 중 */ }
   };
   $('frame').replaceChildren(f);
   sheet.open(viewer);
@@ -327,6 +330,11 @@ $('sdvxId').oninput = () => {
   if (!digits || digits.length === 8) setSetting('sdvxId', digits);
 };
 $('me').onclick = () => sheet.open($('profile'));
+$('help').onclick = (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openViewer('Update VADDICT', $('help').href);
+};
 $('vaddict').onclick = (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
   e.preventDefault();

@@ -106,6 +106,12 @@ export function buildIndex(rows) {
 
 const MIN_SCORE = 0.45; // 이보다 낮으면 엉뚱한 곡을 보여 주느니 다시 찍게 합니다.
 
+// 화면에 고정으로 나오는 글자(예: EFFECTED BY)인지. 몇 글자 틀려도 인정합니다.
+export function looksLike(text, label) {
+  const a = norm(text), b = norm(label);
+  return Math.abs(a.length - b.length) <= 3 && edit(a, b) <= 3;
+}
+
 // 줄을 하나씩 더하면서 그때까지의 후보를 볼 수 있습니다.
 export function createMatcher(index) {
   const L = [];

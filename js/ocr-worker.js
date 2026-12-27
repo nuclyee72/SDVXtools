@@ -1,6 +1,6 @@
 // 글자 인식 워커: 이미지에서 글자 줄을 찾고(det) 읽습니다(rec).
 import * as ort from '../vendor/ort.wasm.min.mjs';
-import { buildIndex, createMatcher, isBelow, isDecided } from './match.js';
+import { buildIndex, createMatcher, isBelow, isDecided, looksLike } from './match.js';
 
 ort.env.wasm.wasmPaths = new URL('../vendor/', import.meta.url).href;
 ort.env.wasm.numThreads = 1; // GitHub Pages에서는 멀티스레드에 필요한 헤더를 줄 수 없음
@@ -126,25 +126,63 @@ async function recognize(rec, chars, img, box) {
 
 let index = [];
 
+// 곡명·작곡가·EFFECTED BY·ILLUSTRATED BY는 왼쪽을 맞춰 촘촘히 쌓인 네 줄입니다.
+// 이렇게 쌓인 줄 묶음의 크기를 세어, 글자를 읽기 전에 그 자리부터 고릅니다.
+function markStacks(boxes) {
+  const root = boxes.map((_, i) => i);
+  const find = (i) => (root[i] === i ? i : (root[i] = find(root[i])));
+  boxes.forEach((a, i) => boxes.forEach((b, j) => {
+    const dy = b.y - a.y, h = Math.max(a.h, b.h);
+    if (i !== j && dy > h * 0.5 && dy < h * 2.2 && Math.abs(a.x - b.x) < h * 1.5 && Math.min(a.h, b.h) > h * 0.5) root[find(i)] = find(j);
+  }));
+  const size = new Map();
+  boxes.forEach((_, i) => size.set(find(i), (size.get(find(i)) ?? 0) + 1));
+  boxes.forEach((b, i) => { b.stack = Math.min(4, size.get(find(i))); });
+}
+
+// 'EFFECTED BY'나 'ILLUSTRATED BY' 줄이면 그 위치로 곡 정보 영역(BPM~레벨)을 계산합니다.
+function infoRegion(line) {
+  const w = line.w, at = (l, r, t, b) => ({ x0: line.x - l * w, x1: line.x + r * w, y0: line.y - t * w, y1: line.y + b * w });
+  if (looksLike(line.text, 'EFFECTED BY')) return at(1.5, 3.6, 0.95, 1.5);
+  if (looksLike(line.text, 'ILLUSTRATED BY')) return at(1.25, 3, 1, 1.1);
+  return null;
+}
+
+// 기준 줄도 못 읽을 만큼 멀리서 찍은 사진은 글자가 모여 있는 범위를 대신 씁니다.
+function textArea(boxes) {
+  if (boxes.length < 3) return null;
+  const x0 = Math.min(...boxes.map((b) => b.x)), x1 = Math.max(...boxes.map((b) => b.x + b.w));
+  const y0 = Math.min(...boxes.map((b) => b.y - b.h)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+  const m = (x1 - x0) * 0.08;
+  return { x0: x0 - m, x1: x1 + m, y0: y0 - m, y1: y1 + m };
+}
+
 async function read(img) {
   const start = performance.now();
   const { chars, det, rec } = await load();
-  // 곡명·작곡가는 가로로 긴 줄이므로 긴 줄을 큰 것부터 읽고, 레벨 같은 짧은 덩어리는 나중에 읽습니다.
-  const long = (b) => (b.w >= b.h * 2 ? 1 : 0);
-  const todo = (await detect(det, img))
+  const boxes = (await detect(det, img))
     .map((b) => ({ ...b, x: b.o[0], y: b.o[1] + b.v[1] / 2 }))
-    .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_LINES)
-    .sort((a, b) => long(b) - long(a) || b.w * b.h - a.w * a.h);
-  const total = todo.length;
+    .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_LINES);
+  markStacks(boxes);
+  // 쌓인 줄 → 가로로 긴 줄 → 큰 줄 순서로 읽고, 레벨 같은 짧은 덩어리는 나중에 읽습니다.
+  const rank = (b) => (b.w >= b.h * 2 ? 10 + b.stack : 0);
+  let todo = [...boxes].sort((a, b) => rank(b) - rank(a));
   const matcher = createMatcher(index);
   const lines = [];
-  let found = [];
+  let found = [], region = null, decided = false;
   while (todo.length) {
     const b = todo.shift();
     const r = await recognize(rec, chars, img, b);
     if (!r.text || r.conf <= 0.4) continue;
     const line = { ...r, x: b.x, y: b.y, w: b.w, h: b.h };
     lines.push(line);
+    if (!region && (region = infoRegion(line))) {
+      // 영역 밖(자켓, 스코어, 곡 목록)은 버리고, 기준 줄 위의 곡명·작곡가부터 읽습니다.
+      const inside = (t) => t.y > region.y0 && t.y < region.y1 && t.x > region.x0 && t.x < region.x1;
+      const head = (t) => (t.y < line.y && Math.abs(t.x - line.x) < line.w * 0.6 ? 1 : 0);
+      todo = todo.filter(inside).sort((p, q) => head(q) - head(p) || (head(p) ? p.y - q.y : 0));
+      continue;
+    }
     const title = matcher.add(line);
     // 곡명으로 보이면 바로 아래 줄(작곡가)을 다음에 읽습니다.
     if (title >= 0.7) {
@@ -156,12 +194,13 @@ async function read(img) {
       }
     }
     found = matcher.result();
-    if (isDecided(found)) break;
+    if ((decided = isDecided(found))) break;
   }
   return {
     lines: lines.sort((a, b) => a.y - b.y),
     found: found.map((f) => ({ id: f.song.id, score: f.score })),
-    total,
+    total: boxes.length,
+    region: region ?? textArea(boxes), decided,
     ms: performance.now() - start,
   };
 }

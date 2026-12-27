@@ -1,9 +1,9 @@
 import { buildIndex, isSure, search, chartUrl } from './match.js';
 import * as sheet from './sheet.js';
+import { toImage, readPhoto } from './reader.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), guide = $('guide'), result = $('result'), finder = $('search'), viewer = $('viewer'), status = $('status');
-const MAX_SIDE = 1600;
 
 /* ---------- 데이터와 OCR ---------- */
 const rowsReady = fetch('data/songs.json').then((r) => {
@@ -66,16 +66,6 @@ function cameraOff(msg) {
 document.addEventListener('visibilitychange', () => (document.hidden ? stopCamera() : startCamera()));
 
 /* ---------- 이미지 준비 ---------- */
-function toImage(src, sx, sy, sw, sh) {
-  const k = Math.min(1, MAX_SIDE / Math.max(sw, sh));
-  const c = document.createElement('canvas');
-  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  return g.getImageData(0, 0, c.width, c.height);
-}
-
 // 화면의 가이드 위치를 카메라 원본 좌표로 바꿉니다(object-fit: cover).
 function guideImage() {
   const v = video.getBoundingClientRect(), b = guide.getBoundingClientRect();
@@ -90,15 +80,14 @@ function guideImage() {
 
 /* ---------- 인식 ---------- */
 let busy = false;
-async function recognize(getImage) {
+async function recognize(read) {
   if (busy) return;
   busy = true;
   document.body.classList.add('busy');
   try {
-    const image = await getImage();
     status.textContent = '곡을 찾는 중…';
-    const songs = await byId;
-    const out = await ask('read', { image });
+    const [songs, out] = await Promise.all([byId, read()]);
+    console.debug(`${out.lines.length}/${out.total}줄, ${Math.round(out.ms)}ms`, out.lines.map((l) => l.text));
     showResult(out.found.map((f) => ({ song: songs.get(f.id), score: f.score })), out);
   } catch (e) {
     console.error(e);
@@ -110,7 +99,11 @@ async function recognize(getImage) {
   }
 }
 
-$('shoot').onclick = () => recognize(guideImage);
+$('shoot').onclick = () => recognize(async () => {
+  const image = guideImage();
+  await songsReady; // 곡 목록이 워커에 먼저 전달되어야 합니다.
+  return ask('read', { image });
+});
 $('file').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -120,7 +113,8 @@ $('file').onchange = (e) => {
     img.src = URL.createObjectURL(f);
     try {
       await img.decode();
-      return toImage(img, 0, 0, img.naturalWidth, img.naturalHeight);
+      await songsReady;
+      return await readPhoto(ask, img, img.naturalWidth, img.naturalHeight);
     } finally { URL.revokeObjectURL(img.src); }
   });
 };
@@ -169,11 +163,7 @@ function showResult(found, out) {
   $('othersList').replaceChildren(...others.map((f) => songCard(f.song)));
   $('moreWrap').hidden = !others.length;
   expand(false);
-  $('rawText').textContent = out
-    ? `${out.lines.map((l) => l.text).join('\n') || '(읽은 글자 없음)'}\n\n${out.total}줄 중 ${out.lines.length}줄 읽음 · ${(out.ms / 1000).toFixed(1)}초`
-    : '(읽은 글자 없음)';
   sheet.open(result);
-  result.querySelector('details').open = false;
   result.querySelector('.body').scrollTop = 0;
 }
 function expand(on) {

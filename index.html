@@ -30,7 +30,7 @@
 <dialog id="result" class="sheet" aria-labelledby="resultTitle">
   <header class="grab">
     <h2 id="resultTitle" tabindex="-1" autofocus></h2>
-    <button class="close" type="button">닫기</button>
+    <button class="close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
   <div class="body">
     <p id="resultNote" class="note"></p>
@@ -40,7 +40,6 @@
       <div id="others" inert><ul id="othersList"></ul></div>
     </div>
     <button id="toSearch" class="wide" type="button">곡 검색</button>
-    <details><summary>읽은 글자 보기</summary><pre id="rawText"></pre></details>
     <p class="credit">채보: <a href="https://sdvx.in/sdvx.php" target="_blank" rel="noopener">SDVX譜面保管所</a></p>
   </div>
 </dialog>
@@ -48,7 +47,7 @@
 <dialog id="search" class="sheet" aria-labelledby="searchTitle">
   <header class="grab">
     <h2 id="searchTitle">곡 검색</h2>
-    <button class="close" type="button">닫기</button>
+    <button class="close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
   <div class="field"><input id="query" type="search" placeholder="곡명·작곡가" aria-label="곡명·작곡가" autocomplete="off" autofocus></div>
   <div class="body">
@@ -59,9 +58,9 @@
 
 <dialog id="viewer" class="sheet" aria-labelledby="viewerTitle">
   <header class="grab">
-    <button class="close" type="button">닫기</button>
-    <h2 id="viewerTitle" tabindex="-1" autofocus></h2>
     <a id="viewerOut" target="_blank" rel="noopener">새 탭</a>
+    <h2 id="viewerTitle" tabindex="-1" autofocus></h2>
+    <button class="close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
   <div id="frame"></div>
 </dialog>

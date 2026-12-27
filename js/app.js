@@ -1,14 +1,18 @@
-import { buildIndex, match, isSure, search, chartUrl } from './match.js';
+import { buildIndex, isSure, search, chartUrl } from './match.js';
+import * as sheet from './sheet.js';
 
 const $ = (id) => document.getElementById(id);
-const video = $('video'), guide = $('guide'), sheet = $('sheet'), viewer = $('viewer'), list = $('list'), status = $('status');
+const video = $('video'), guide = $('guide'), result = $('result'), finder = $('search'), viewer = $('viewer'), status = $('status');
 const MAX_SIDE = 1600;
 
 /* ---------- 데이터와 OCR ---------- */
-const songsReady = fetch('data/songs.json').then((r) => {
+const rowsReady = fetch('data/songs.json').then((r) => {
   if (!r.ok) throw new Error('곡 목록을 불러오지 못했습니다.');
   return r.json();
-}).then(buildIndex);
+});
+const songsReady = rowsReady.then(buildIndex);
+const byId = songsReady.then((index) => new Map(index.map((s) => [s.id, s])));
+byId.catch(() => {}); // 실패는 쓰는 곳에서 안내합니다.
 
 const worker = new Worker('js/ocr-worker.js', { type: 'module' });
 const jobs = new Map();
@@ -22,15 +26,15 @@ worker.onerror = () => {
   for (const j of jobs.values()) j.reject(new Error('인식 모듈을 시작하지 못했습니다.'));
   jobs.clear();
 };
-const ask = (type, image) => new Promise((resolve, reject) => {
+const ask = (type, { image, rows } = {}) => new Promise((resolve, reject) => {
   jobs.set(++seq, { resolve, reject });
-  worker.postMessage({ id: seq, type, image }, image ? [image.data.buffer] : []);
+  worker.postMessage({ id: seq, type, image, rows }, image ? [image.data.buffer] : []);
 });
 
 /* ---------- 카메라 ---------- */
 let stream = null, starting = false;
 async function startCamera() {
-  if (stream || starting || viewer.open) return;
+  if (stream || starting || sheet.isOpen(viewer)) return;
   if (!navigator.mediaDevices?.getUserMedia) return cameraOff('이 브라우저에서는 실시간 카메라를 쓸 수 없습니다. 아래 사진 버튼을 눌러 주세요.');
   starting = true;
   try {
@@ -42,7 +46,7 @@ async function startCamera() {
     await video.play();
     document.body.classList.remove('no-camera');
     $('shoot').disabled = false;
-    if (document.hidden || viewer.open) stopCamera();
+    if (document.hidden || sheet.isOpen(viewer)) stopCamera();
   } catch (e) {
     stopCamera();
     cameraOff(e.name === 'NotAllowedError'
@@ -93,12 +97,12 @@ async function recognize(getImage) {
   try {
     const image = await getImage();
     status.textContent = '곡을 찾는 중…';
-    const [index, lines] = await Promise.all([songsReady, ask('read', image)]);
-    const found = match(index, lines);
-    showResults(found, lines);
+    const songs = await byId;
+    const out = await ask('read', { image });
+    showResult(out.found.map((f) => ({ song: songs.get(f.id), score: f.score })), out);
   } catch (e) {
     console.error(e);
-    openSheet('인식하지 못했습니다', '인터넷 연결을 확인하고 다시 시도하거나, 곡명으로 검색해 주세요.');
+    showResult([], null);
   } finally {
     busy = false;
     status.textContent = '';
@@ -128,9 +132,9 @@ function el(tag, cls, text) {
   if (text != null) n.textContent = text;
   return n;
 }
-function songCard(song, best) {
-  const li = el('li', best ? 'song best' : 'song');
-  li.append(el('h3', '', song.title), el('p', 'meta', `${song.artist}${song.bpm ? ` · BPM ${song.bpm}` : ''}`));
+function songCard(song, tag = 'li') {
+  const card = el(tag, 'song');
+  card.append(el('h3', '', song.title), el('p', 'meta', `${song.artist}${song.bpm ? ` · BPM ${song.bpm}` : ''}`));
   const row = el('div', 'charts');
   for (const c of song.charts) {
     const b = el(c.open ? 'a' : 'span', `chart ${c.code}`);
@@ -147,44 +151,62 @@ function songCard(song, best) {
     } else b.title = '사이트에 채보가 없습니다';
     row.append(b);
   }
-  li.append(row);
-  return li;
-}
-function openSheet(title, note = '') {
-  $('sheetTitle').textContent = title;
-  $('note').textContent = note;
-  $('raw').hidden = true;
-  list.replaceChildren();
-  if (!sheet.open) sheet.showModal();
-  sheet.scrollTop = 0;
-}
-function showResults(found, lines) {
-  const sure = isSure(found);
-  if (!found.length) openSheet('곡을 찾지 못했습니다', '곡명과 작곡가가 가이드 안에 크게 들어오도록 다시 찍거나, 곡명으로 검색해 주세요.');
-  else openSheet(sure ? '이 곡인가요?' : '비슷한 곡', sure ? '' : '확실하지 않습니다. 맞는 곡이 없으면 다시 찍거나 검색해 주세요.');
-  found.forEach((f, i) => list.append(songCard(f.song, sure && i === 0)));
-  $('raw').hidden = false;
-  $('rawText').textContent = lines.map((l) => l.text).join('\n') || '(읽은 글자 없음)';
+  card.append(row);
+  return card;
 }
 
-let timer;
-$('query').oninput = () => {
-  clearTimeout(timer);
-  timer = setTimeout(async () => {
-    const q = $('query').value;
-    try {
-      const hits = search(await songsReady, q);
-      if (q !== $('query').value) return;
-      $('sheetTitle').textContent = '곡 검색';
-      $('note').textContent = q.trim() ? (hits.length ? '' : '검색 결과가 없습니다.') : '';
-      $('raw').hidden = true;
-      list.replaceChildren(...hits.map((h) => songCard(h.song)));
-    } catch (e) { $('note').textContent = e.message; }
-  }, 120);
+// 가장 확률 높은 곡 하나만 크게 보여 주고, 나머지는 '더 보기'로 펼칩니다.
+function showResult(found, out) {
+  const sure = isSure(found);
+  const [first, ...others] = found;
+  $('resultTitle').textContent = first ? (sure ? '이 곡인가요?' : '이 곡일 수 있어요') : out ? '곡을 찾지 못했습니다' : '인식하지 못했습니다';
+  $('resultNote').textContent = first
+    ? (sure ? '' : '확실하지 않습니다. 다르면 다시 찍거나 검색해 주세요.')
+    : out ? '곡명과 작곡가가 네모 안에 크게 들어오도록 다시 찍거나, 곡명으로 검색해 주세요.'
+      : '인터넷 연결을 확인하고 다시 시도하거나, 곡명으로 검색해 주세요.';
+  $('hero').className = sure ? 'sure' : '';
+  $('hero').replaceChildren(...(first ? [songCard(first.song, 'div')] : []));
+  $('othersList').replaceChildren(...others.map((f) => songCard(f.song)));
+  $('moreWrap').hidden = !others.length;
+  expand(false);
+  $('rawText').textContent = out
+    ? `${out.lines.map((l) => l.text).join('\n') || '(읽은 글자 없음)'}\n\n${out.total}줄 중 ${out.lines.length}줄 읽음 · ${(out.ms / 1000).toFixed(1)}초`
+    : '(읽은 글자 없음)';
+  sheet.open(result);
+  result.querySelector('details').open = false;
+  result.querySelector('.body').scrollTop = 0;
+}
+function expand(on) {
+  $('others').classList.toggle('open', on);
+  $('others').inert = !on;
+  $('more').setAttribute('aria-expanded', on);
+  $('more').textContent = on ? '접기' : `더 보기 (${$('othersList').children.length})`;
+}
+$('more').onclick = () => expand(!$('others').classList.contains('open'));
+
+/* ---------- 검색 ---------- */
+const MAX_HITS = 30;
+function openSearch(from) {
+  $('query').value = '';
+  $('searchList').replaceChildren();
+  $('searchNote').textContent = '일본어, 히라가나, 로마자로 찾을 수 있습니다.';
+  sheet.open(finder, from);
+  $('query').focus();
+}
+$('query').oninput = async () => {
+  const q = $('query').value;
+  try {
+    const hits = search(await songsReady, q, MAX_HITS);
+    if (q !== $('query').value) return;
+    $('searchNote').textContent = !q.trim() ? '일본어, 히라가나, 로마자로 찾을 수 있습니다.'
+      : !hits.length ? '검색 결과가 없습니다.'
+        : hits.length === MAX_HITS ? `앞의 ${MAX_HITS}곡만 표시합니다. 더 입력해 좁혀 주세요.` : '';
+    $('searchList').replaceChildren(...hits.map((h) => songCard(h.song)));
+    finder.querySelector('.body').scrollTop = 0;
+  } catch (e) { $('searchNote').textContent = e.message; }
 };
-$('find').onclick = () => { $('query').value = ''; openSheet('곡 검색'); $('query').focus(); };
-$('close').onclick = () => sheet.close();
-sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
+$('find').onclick = () => openSearch();
+$('toSearch').onclick = () => openSearch(result);
 
 /* ---------- 채보 창 ---------- */
 function openViewer(title, url) {
@@ -196,29 +218,25 @@ function openViewer(title, url) {
   f.src = url;
   // 뷰어의 돌아가기 버튼은 이전 사이트(이 앱의 도메인)로 이동합니다. 그때 창을 닫습니다.
   f.onload = () => {
-    try { if (f.contentWindow.location.origin === location.origin) closeViewer(); } catch { /* sdvx.in을 보는 중 */ }
+    try { if (f.contentWindow.location.origin === location.origin) sheet.close(viewer); } catch { /* sdvx.in을 보는 중 */ }
   };
   $('frame').replaceChildren(f);
-  viewer.showModal();
+  sheet.open(viewer);
   stopCamera();
-  history.pushState({ viewer: true }, ''); // 폰의 뒤로가기로 닫을 수 있게
 }
-function closeViewer() {
-  if (!viewer.open) return;
-  viewer.close();
+
+sheet.setup(result);
+sheet.setup(finder);
+sheet.setup(viewer, () => {
   $('frame').replaceChildren();
-  if (history.state?.viewer) history.back();
   if (!document.hidden) startCamera();
-}
-$('viewerClose').onclick = closeViewer;
-viewer.oncancel = (e) => { e.preventDefault(); closeViewer(); };
-window.addEventListener('popstate', () => { if (!history.state?.viewer) closeViewer(); });
+});
 
 /* ---------- 시작 ---------- */
-if (history.state?.viewer) history.replaceState(null, '');
 startCamera();
 status.textContent = '인식 준비 중… (처음 한 번만 약 17MB)';
-Promise.all([ask('load'), songsReady])
+const ready = rowsReady.then((rows) => ask('load', { rows }));
+ready
   .then(() => { if (!busy) status.textContent = ''; document.body.dataset.ready = '1'; })
   .catch((e) => { console.error(e); status.textContent = '준비에 실패했습니다. 인터넷 연결을 확인해 주세요.'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

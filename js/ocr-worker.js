@@ -1,5 +1,6 @@
 // 글자 인식 워커: 이미지에서 글자 줄을 찾고(det) 읽습니다(rec).
 import * as ort from '../vendor/ort.wasm.min.mjs';
+import { buildIndex, createMatcher, isBelow, isDecided } from './match.js';
 
 ort.env.wasm.wasmPaths = new URL('../vendor/', import.meta.url).href;
 ort.env.wasm.numThreads = 1; // GitHub Pages에서는 멀티스레드에 필요한 헤더를 줄 수 없음
@@ -123,21 +124,51 @@ async function recognize(rec, chars, img, box) {
   return { text: text.trim(), conf: cnt ? conf / cnt : 0 };
 }
 
+let index = [];
+
 async function read(img) {
+  const start = performance.now();
   const { chars, det, rec } = await load();
-  const boxes = (await detect(det, img)).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_LINES);
+  // 곡명·작곡가는 가로로 긴 줄이므로 긴 줄을 큰 것부터 읽고, 레벨 같은 짧은 덩어리는 나중에 읽습니다.
+  const long = (b) => (b.w >= b.h * 2 ? 1 : 0);
+  const todo = (await detect(det, img))
+    .map((b) => ({ ...b, x: b.o[0], y: b.o[1] + b.v[1] / 2 }))
+    .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_LINES)
+    .sort((a, b) => long(b) - long(a) || b.w * b.h - a.w * a.h);
+  const total = todo.length;
+  const matcher = createMatcher(index);
   const lines = [];
-  for (const b of boxes) {
+  let found = [];
+  while (todo.length) {
+    const b = todo.shift();
     const r = await recognize(rec, chars, img, b);
-    if (r.text && r.conf > 0.4) {
-      lines.push({ ...r, x: b.o[0], y: b.o[1] + b.v[1] / 2, w: b.w, h: b.h });
+    if (!r.text || r.conf <= 0.4) continue;
+    const line = { ...r, x: b.x, y: b.y, w: b.w, h: b.h };
+    lines.push(line);
+    const title = matcher.add(line);
+    // 곡명으로 보이면 바로 아래 줄(작곡가)을 다음에 읽습니다.
+    if (title >= 0.7) {
+      const below = todo.filter((t) => isBelow(t, line));
+      if (below.length) {
+        const next = below.reduce((p, q) => (q.y < p.y ? q : p));
+        todo.splice(todo.indexOf(next), 1);
+        todo.unshift(next);
+      }
     }
+    found = matcher.result();
+    if (isDecided(found)) break;
   }
-  return lines.sort((a, b) => a.y - b.y);
+  return {
+    lines: lines.sort((a, b) => a.y - b.y),
+    found: found.map((f) => ({ id: f.song.id, score: f.score })),
+    total,
+    ms: performance.now() - start,
+  };
 }
 
-self.onmessage = async ({ data: { id, type, image } }) => {
+self.onmessage = async ({ data: { id, type, image, rows } }) => {
   try {
+    if (rows) index = buildIndex(rows);
     self.postMessage({ id, result: type === 'load' ? (await load(), true) : await read(image) });
   } catch (e) {
     self.postMessage({ id, error: String(e?.message ?? e) });

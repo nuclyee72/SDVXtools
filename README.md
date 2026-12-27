@@ -17,6 +17,7 @@ SDVX 선곡 화면의 왼쪽 정보(곡명·작곡가·BPM·레벨)를 폰 카�
 - `js/ocr-worker.js`: 글자 위치 찾기와 읽기
 - `js/match.js`: 읽은 글자와 곡 목록 비교, 검색
 - `js/app.js`: 카메라와 화면
+- `js/sheet.js`: 아래에서 올라오는 시트(열기, 끌어 내리기, 뒤로가기)
 - `sw.js`: 오프라인 저장. `models/`나 `vendor/`를 바꾸면 `HEAVY` 버전을 올려야 합니다.
 - `scripts/prune_rec.py`: 인식 모델에서 필요 없는 글자를 빼 용량을 줄임
 

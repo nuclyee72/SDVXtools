@@ -106,36 +106,66 @@ export function buildIndex(rows) {
 
 const MIN_SCORE = 0.45; // 이보다 낮으면 엉뚱한 곡을 보여 주느니 다시 찍게 합니다.
 
-export function match(index, lines, top = 3) {
-  const L = lines.map((l) => ({ ...l, ...makeKey(l.text) }));
-  const nums = new Set(lines.flatMap((l) => l.text.match(/\d+(?:\.\d)?/g) ?? []).map((n) => String(Number(n))));
-  const bpms = new Set(lines.flatMap((l) => l.text.match(/\d{2,3}(?:\s*[-~]\s*\d{2,3})?/g) ?? []).map((n) => n.replace(/\s/g, '').replace('~', '-')));
+// 줄을 하나씩 더하면서 그때까지의 후보를 볼 수 있습니다.
+export function createMatcher(index) {
+  const L = [];
+  const nums = new Set(), bpms = new Set();
 
-  const out = [];
-  for (const song of index) {
-    let best = 0;
-    for (const l of L) {
-      const t = similar(l, song.t);
-      if (t < 0.35) continue;
-      // 작곡가는 제목 바로 아래, 왼쪽이 맞춰진 줄입니다. 오른쪽 곡 목록에는 작곡가가 없어 구분됩니다.
-      let a = 0;
-      for (const m of L) {
-        const dy = m.y - l.y;
-        if (m === l || dy < l.h * 0.4 || dy > l.h * 3 || Math.abs(m.x - l.x) > l.h * 3) continue;
-        a = Math.max(a, similar(m, song.a));
-      }
-      // 한두 글자 제목은 레벨 숫자 등과 우연히 맞기 쉬워 작곡가까지 맞아야 인정합니다.
-      const w = song.t.n.length <= 2 && a < 0.5 ? 0.3 : 0.6;
-      best = Math.max(best, t * w + a * 0.4);
-    }
-    // 제목을 못 읽어도 작곡가가 맞으면 BPM·레벨로 좁힐 수 있게 남겨 둡니다.
-    if (best < 0.36) for (const l of L) best = Math.max(best, similar(l, song.a) >= 0.8 ? 0.36 : 0);
-    if (!best) continue;
-    if (song.bpm && bpms.has(song.bpm)) best += 0.12;
-    if (song.charts.length) best += (0.12 * song.charts.filter((c) => nums.has(c.level) || (c.level.includes('.') && nums.has(c.level.replace('.', '')))).length) / song.charts.length;
-    if (best >= MIN_SCORE) out.push({ song, score: best });
-  }
-  return out.sort((p, q) => q.score - p.score).slice(0, top);
+  return {
+    // 줄을 추가하고, 그 줄이 어떤 곡명과 가장 비슷한지(0~1)를 돌려줍니다.
+    add(line) {
+      const key = { ...line, ...makeKey(line.text) };
+      key.t = index.map((s) => similar(key, s.t));
+      key.a = index.map((s) => similar(key, s.a));
+      L.push(key);
+      for (const n of line.text.match(/\d+(?:\.\d)?/g) ?? []) nums.add(String(Number(n)));
+      for (const n of line.text.match(/\d{2,3}(?:\s*[-~]\s*\d{2,3})?/g) ?? []) bpms.add(n.replace(/\s/g, '').replace('~', '-'));
+      return key.t.reduce((a, b) => Math.max(a, b), 0);
+    },
+
+    // base는 곡명·작곡가 점수, score는 BPM·레벨 가산점까지 더한 점수입니다.
+    result(top = 3) {
+      const out = [];
+      index.forEach((song, i) => {
+        let best = 0;
+        for (const l of L) {
+          const t = l.t[i];
+          if (t < 0.35) continue;
+          // 작곡가는 제목 바로 아래, 왼쪽이 맞춰진 줄입니다. 오른쪽 곡 목록에는 작곡가가 없어 구분됩니다.
+          let a = 0;
+          for (const m of L) if (m !== l && isBelow(m, l)) a = Math.max(a, m.a[i]);
+          // 한두 글자 제목은 레벨 숫자 등과 우연히 맞기 쉬워 작곡가까지 맞아야 인정합니다.
+          const w = song.t.n.length <= 2 && a < 0.5 ? 0.3 : 0.6;
+          best = Math.max(best, t * w + a * 0.4);
+        }
+        // 제목을 못 읽어도 작곡가가 맞으면 BPM·레벨로 좁힐 수 있게 남겨 둡니다.
+        if (best < 0.36 && L.some((l) => l.a[i] >= 0.8)) best = 0.36;
+        if (!best) return;
+        let score = best;
+        if (song.bpm && bpms.has(song.bpm)) score += 0.12;
+        if (song.charts.length) score += (0.12 * song.charts.filter((c) => nums.has(c.level) || (c.level.includes('.') && nums.has(c.level.replace('.', '')))).length) / song.charts.length;
+        if (score >= MIN_SCORE) out.push({ song, score, base: best });
+      });
+      return out.sort((p, q) => q.score - p.score).slice(0, top);
+    },
+  };
+}
+
+// m이 l 바로 아래에 왼쪽을 맞춘 줄인지
+export function isBelow(m, l) {
+  const dy = m.y - l.y;
+  return dy >= l.h * 0.4 && dy <= l.h * 3 && Math.abs(m.x - l.x) <= l.h * 3;
+}
+
+export function match(index, lines, top) {
+  const m = createMatcher(index);
+  lines.forEach((l) => m.add(l));
+  return m.result(top);
+}
+
+// 곡명과 작곡가가 모두 잘 맞고 2위와 크게 벌어졌으면 나머지 줄은 읽지 않아도 됩니다.
+export function isDecided(c) {
+  return !!c[0] && c[0].base >= 0.85 && (!c[1] || c[0].base - c[1].base >= 0.2);
 }
 
 // 확신도: 1위 점수가 충분하고 2위와 벌어졌는지
@@ -153,5 +183,5 @@ export function search(index, query, top = 30) {
     const f = song.s[i];
     hits.push({ song, rank: (f === q ? 0 : f.startsWith(q) ? 1 : 2) + (i === 1 || i === 3 && !song.s[3].includes(q) ? 1 : 0) });
   }
-  return hits.sort((a, b) => a.rank - b.rank).slice(0, top);
+  return hits.sort((a, b) => a.rank - b.rank || a.song.title.length - b.song.title.length).slice(0, top);
 }

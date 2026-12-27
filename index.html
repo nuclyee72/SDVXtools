@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SDVX 채보 찾기</title>
+<meta name="theme-color" content="#0d1014">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="채보 찾기">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <video id="video" playsinline muted></video>
+  <div id="guide" aria-hidden="true"></div>
+  <p id="hint">BPM부터 레벨까지 네모 안에 맞춰 주세요</p>
+  <p id="cameraMsg"></p>
+  <p id="status" role="status"></p>
+  <nav>
+    <label class="side"><input id="file" type="file" accept="image/*">사진</label>
+    <button id="shoot" type="button" aria-label="촬영해서 곡 찾기" disabled></button>
+    <button id="find" class="side" type="button">검색</button>
+  </nav>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <header>
+    <h2 id="sheetTitle"></h2>
+    <button id="close" type="button">닫기</button>
+  </header>
+  <p id="note" role="status"></p>
+  <ul id="list"></ul>
+  <input id="query" type="search" placeholder="곡명·작곡가 검색" aria-label="곡명·작곡가 검색" autocomplete="off">
+  <details id="raw" hidden><summary>읽은 글자 보기</summary><pre id="rawText"></pre></details>
+  <footer>채보: <a href="https://sdvx.in/sdvx.php" target="_blank" rel="noopener">SDVX譜面保管所</a></footer>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

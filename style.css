@@ -47,6 +47,13 @@ h3 { font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
 .chart.m { background: #59636f; } .chart.u { background: #96358f; }
 .charts span.chart { background: none; border: 1px dashed var(--line); color: var(--dim); }
 #query { width: 100%; min-height: 48px; padding: 0 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+#viewer { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 0; border-radius: 0; overflow: hidden; background: var(--bg); }
+#viewer[open] { display: flex; flex-direction: column; }
+#viewer header { gap: 4px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+#viewer h2 { flex: 1; min-width: 0; font-size: 1rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#viewer header button, #viewer header a { flex: none; min-width: 60px; min-height: 44px; padding: 0 12px; display: grid; place-items: center; background: none; border: 0; color: var(--text); text-decoration: none; }
+#frame { flex: 1; min-height: 0; }
+#frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 details { margin-top: 12px; color: var(--dim); font-size: .875rem; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

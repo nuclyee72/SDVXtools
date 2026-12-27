@@ -1,7 +1,7 @@
 import { buildIndex, match, isSure, search, chartUrl } from './match.js';
 
 const $ = (id) => document.getElementById(id);
-const video = $('video'), guide = $('guide'), sheet = $('sheet'), list = $('list'), status = $('status');
+const video = $('video'), guide = $('guide'), sheet = $('sheet'), viewer = $('viewer'), list = $('list'), status = $('status');
 const MAX_SIDE = 1600;
 
 /* ---------- 데이터와 OCR ---------- */
@@ -30,7 +30,7 @@ const ask = (type, image) => new Promise((resolve, reject) => {
 /* ---------- 카메라 ---------- */
 let stream = null, starting = false;
 async function startCamera() {
-  if (stream || starting) return;
+  if (stream || starting || viewer.open) return;
   if (!navigator.mediaDevices?.getUserMedia) return cameraOff('이 브라우저에서는 실시간 카메라를 쓸 수 없습니다. 아래 사진 버튼을 눌러 주세요.');
   starting = true;
   try {
@@ -42,7 +42,7 @@ async function startCamera() {
     await video.play();
     document.body.classList.remove('no-camera');
     $('shoot').disabled = false;
-    if (document.hidden) stopCamera();
+    if (document.hidden || viewer.open) stopCamera();
   } catch (e) {
     stopCamera();
     cameraOff(e.name === 'NotAllowedError'
@@ -138,6 +138,11 @@ function songCard(song, best) {
     if (c.open) {
       b.href = chartUrl(song.id, c.code);
       b.target = '_blank'; b.rel = 'noopener';
+      b.onclick = (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
+        e.preventDefault();
+        openViewer(`${song.title} ${c.name} ${c.level}`, b.href);
+      };
       b.setAttribute('aria-label', `${song.title} ${c.name} ${c.level} 채보 열기`);
     } else b.title = '사이트에 채보가 없습니다';
     row.append(b);
@@ -181,7 +186,36 @@ $('find').onclick = () => { $('query').value = ''; openSheet('곡 검색'); $('q
 $('close').onclick = () => sheet.close();
 sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
 
+/* ---------- 채보 창 ---------- */
+function openViewer(title, url) {
+  $('viewerTitle').textContent = title;
+  $('viewerOut').href = url;
+  const f = document.createElement('iframe');
+  f.title = title;
+  f.referrerPolicy = 'origin';
+  f.src = url;
+  // 뷰어의 돌아가기 버튼은 이전 사이트(이 앱의 도메인)로 이동합니다. 그때 창을 닫습니다.
+  f.onload = () => {
+    try { if (f.contentWindow.location.origin === location.origin) closeViewer(); } catch { /* sdvx.in을 보는 중 */ }
+  };
+  $('frame').replaceChildren(f);
+  viewer.showModal();
+  stopCamera();
+  history.pushState({ viewer: true }, ''); // 폰의 뒤로가기로 닫을 수 있게
+}
+function closeViewer() {
+  if (!viewer.open) return;
+  viewer.close();
+  $('frame').replaceChildren();
+  if (history.state?.viewer) history.back();
+  if (!document.hidden) startCamera();
+}
+$('viewerClose').onclick = closeViewer;
+viewer.oncancel = (e) => { e.preventDefault(); closeViewer(); };
+window.addEventListener('popstate', () => { if (!history.state?.viewer) closeViewer(); });
+
 /* ---------- 시작 ---------- */
+if (history.state?.viewer) history.replaceState(null, '');
 startCamera();
 status.textContent = '인식 준비 중… (처음 한 번만 약 17MB)';
 Promise.all([ask('load'), songsReady])

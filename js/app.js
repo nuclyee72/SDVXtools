@@ -297,7 +297,7 @@ $('query').oninput = renderSearch;
 $('find').onclick = () => openSearch();
 $('toSearch').onclick = () => openSearch(result);
 
-/* ---------- 채보 창 ---------- */
+/* ---------- 채보·VADDICT 창 ---------- */
 function openViewer(title, url) {
   $('viewerTitle').textContent = title;
   $('viewerOut').href = url;
@@ -327,6 +327,11 @@ $('sdvxId').oninput = () => {
   if (!digits || digits.length === 8) setSetting('sdvxId', digits);
 };
 $('me').onclick = () => sheet.open($('profile'));
+$('vaddict').onclick = (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
+  e.preventDefault();
+  openViewer('VADDICT', $('vaddict').href);
+};
 
 sheet.setup($('profile'));
 sheet.setup(result);

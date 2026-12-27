@@ -17,8 +17,8 @@ main { --guide: min(92vw, 78dvh, 640px); }
 /* 아이콘은 모두 같은 굵기의 선으로 그립니다. */
 button svg, .side svg, .grab a svg, .go svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #me, #auto { position: absolute; width: 48px; height: 48px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; color: var(--dim); }
-/* 돋보기 버튼 바로 위(가운데 맞춤) */
-#me { right: calc(50% - min(100%, 420px) / 2 + 34px); bottom: calc(115px + env(safe-area-inset-bottom)); color: var(--text); }
+/* 돋보기 버튼 위, 배율 버튼과 같은 세로줄 */
+#me { right: calc(50% - var(--guide) / 2); bottom: calc(111px + env(safe-area-inset-bottom)); color: var(--text); }
 #auto { right: calc(50% - var(--guide) / 2 + 58px); top: calc(42% + var(--guide) / 3 + 16px); }
 #zoom { position: absolute; right: calc(50% - var(--guide) / 2); top: calc(42% + var(--guide) / 3 + 16px); width: 48px; height: 48px; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; font-weight: 600; }
 @media (orientation: landscape) and (max-height: 500px) {

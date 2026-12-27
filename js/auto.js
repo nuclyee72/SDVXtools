@@ -37,7 +37,10 @@ export function createAuto({ canRun, draw, read, onFound, onState }) {
     if (!on || state === 'paused') return;
     let wait = TICK_MS;
     try {
-      if (!canRun()) { restart(); last = null; return; }
+      if (!canRun()) { // 창을 보는 동안은 방금 본 곡을 잊지 않습니다. 닫자마자 또 뜨지 않게.
+        restart(); last = null; knownAt = performance.now();
+        return;
+      }
       const now = performance.now();
       const view = thumbnail(draw);
       const steady = diff(view, last) < MOVING;

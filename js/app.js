@@ -46,16 +46,25 @@ async function checkRemembered() {
     remembered = !IOS && (await navigator.permissions.query({ name: 'camera' })).state === 'granted';
   } catch { remembered = false; }
 }
+// 다른 창이 떠 있거나 앱이 화면에 없으면 카메라를 끄고, 다시 필요해지면 켭니다.
+const needed = () => cameraOn && !document.hidden && !sheet.anyOpen();
+const syncCamera = () => (needed() ? startCamera() : pauseCamera());
+const GRACE_MS = 5000; // 창을 금방 닫으면 기다림 없이 이어지도록 이만큼은 멈추기만 합니다.
+let closing;
 function pauseCamera() {
-  if (!stream || paused) return;
-  if (remembered) return stopCamera();
-  paused = true;
-  for (const t of stream.getTracks()) t.enabled = false;
-  video.pause();
-  $('shoot').disabled = true;
+  if (!stream) return;
+  if (!paused) {
+    paused = true;
+    video.pause(); // 마지막 장면을 남겨 둡니다.
+    for (const t of stream.getTracks()) t.enabled = false;
+    $('shoot').disabled = true;
+  }
+  clearTimeout(closing);
+  if (remembered) closing = setTimeout(stopCamera, document.hidden ? 0 : GRACE_MS);
 }
 async function resumeCamera() {
   const track = stream.getVideoTracks()[0];
+  clearTimeout(closing);
   if (track.readyState !== 'live') { stopCamera(); return startCamera(); } // 쉬는 동안 기기가 카메라를 닫음
   paused = false;
   track.enabled = true;
@@ -67,7 +76,7 @@ async function resumeCamera() {
   }, 1500);
 }
 async function startCamera() {
-  if (!cameraOn || starting || sheet.isOpen(viewer)) return;
+  if (!needed() || starting) return;
   if (stream) return paused ? resumeCamera() : undefined;
   if (!navigator.mediaDevices?.getUserMedia) return cameraOff('Live camera is not available in this browser. Use the photo button instead.');
   starting = true;
@@ -89,7 +98,7 @@ async function startCamera() {
     document.body.classList.remove('no-camera');
     $('camera').setAttribute('aria-checked', true);
     $('shoot').disabled = false;
-    if (document.hidden || sheet.isOpen(viewer)) pauseCamera();
+    if (!needed()) pauseCamera();
   } catch (e) {
     stopCamera();
     if (cameraOn) cameraOff(e.name === 'NotAllowedError'
@@ -118,6 +127,7 @@ $('zoom').onclick = () => {
   applyZoom();
 };
 function stopCamera() {
+  clearTimeout(closing);
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   paused = false;
@@ -141,7 +151,8 @@ $('camera').onclick = () => {
   }
 };
 if (!cameraOn) cameraOff('');
-document.addEventListener('visibilitychange', () => (document.hidden ? pauseCamera() : startCamera()));
+document.addEventListener('visibilitychange', syncCamera);
+sheet.onChange(syncCamera);
 
 /* ---------- 이미지 준비 ---------- */
 // 화면의 가이드 위치를 카메라 원본 좌표로 바꿉니다(object-fit: cover).
@@ -399,7 +410,6 @@ function openViewer(title, url) {
   };
   $('frame').replaceChildren(f);
   sheet.open(viewer);
-  pauseCamera();
 }
 
 /* ---------- 내 프로필 ---------- */
@@ -431,7 +441,6 @@ sheet.setup(result);
 sheet.setup(finder);
 sheet.setup(viewer, () => {
   $('frame').replaceChildren();
-  if (!document.hidden) startCamera();
 });
 
 /* ---------- 시작 ---------- */

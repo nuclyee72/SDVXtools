@@ -5,6 +5,8 @@ const CLOSE_MS = 220;
 
 export const isOpen = (el) => stack.includes(el);
 export const anyOpen = () => stack.length > 0;
+let changed = () => {};
+export const onChange = (fn) => { changed = fn; }; // 시트가 열리거나 닫힐 때
 
 export function setup(el, onClose = () => {}) {
   hooks.set(el, onClose);
@@ -31,6 +33,7 @@ export function open(el, replace) {
     history.pushState({ depth: stack.length }, '');
   }
   el.showModal();
+  changed();
 }
 
 export function close(el, fromHistory = false) {
@@ -41,6 +44,7 @@ export function close(el, fromHistory = false) {
   el.style.transform = 'translateY(100%)';
   el.closing = setTimeout(() => el.close(), CLOSE_MS);
   hooks.get(el)();
+  changed();
   if (!fromHistory && (history.state?.depth ?? 0) > stack.length) history.back();
 }
 

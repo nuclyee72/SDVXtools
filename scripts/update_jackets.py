@@ -9,7 +9,7 @@ import hashlib, http.client, io, json, pathlib, struct, sys, time
 from PIL import Image
 
 HOST = "sdvx.in"
-SIZE, QUALITY = 160, 62          # 앱에 넣는 크기
+SIZE, QUALITY = 112, 60          # 앱에 넣는 크기
 MASTER = 400                     # .cache에 남기는 크기
 DELAY = 0.4                      # 요청 사이 간격(초)
 ROOT = pathlib.Path(__file__).resolve().parent.parent

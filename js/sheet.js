@@ -54,7 +54,7 @@ function drag(el) {
   const bar = el.querySelector('.grab');
   let from = null, dy = 0, lastY = 0, lastT = 0, speed = 0;
   bar.onpointerdown = (e) => {
-    if (e.button || e.target.closest('button, a')) return;
+    if (e.button || e.target.closest('button, a, input')) return;
     from = lastY = e.clientY; lastT = e.timeStamp; dy = speed = 0;
     bar.setPointerCapture(e.pointerId);
     el.classList.add('dragging');

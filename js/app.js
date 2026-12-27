@@ -118,7 +118,7 @@ const auto = createAuto({
     showResult(toSongs(out, await byId), out);
   },
   onState: (s) => {
-    autoHint = { hint: '조금 더 가까이, 네모에 꽉 차게 맞춰 주세요', paused: '자동 인식을 멈췄습니다. 화면을 누르면 다시 찾습니다' }[s] ?? '';
+    autoHint = { hint: '더 가까이', paused: '눌러서 다시 찾기' }[s] ?? '';
     showStatus();
   },
 });
@@ -210,7 +210,7 @@ function recentCard(song, chart) {
 function songCard(song, tag = 'li') {
   const card = el(tag, 'song');
   const text = el('div', 'text');
-  text.append(el('h3', '', song.title), el('p', 'meta', `${song.artist}${song.bpm ? ` · BPM ${song.bpm}` : ''}`));
+  text.append(el('h3', '', song.title), el('p', 'meta', song.artist));
   const top = el('div', 'top');
   top.append(jacket(song.id), text, star(song));
   card.append(top);
@@ -224,11 +224,8 @@ function songCard(song, tag = 'li') {
 function showResult(found, out) {
   const sure = isSure(found);
   const [first, ...others] = found;
-  $('resultTitle').textContent = first ? (sure ? '이 곡인가요?' : '이 곡일 수 있어요') : out ? '곡을 찾지 못했습니다' : '인식하지 못했습니다';
-  $('resultNote').textContent = first
-    ? (sure ? '' : '확실하지 않습니다. 다르면 다시 찍거나 검색해 주세요.')
-    : out ? '곡명과 작곡가가 네모 안에 크게 들어오도록 다시 찍거나, 곡명으로 검색해 주세요.'
-      : '인터넷 연결을 확인하고 다시 시도하거나, 곡명으로 검색해 주세요.';
+  $('resultTitle').textContent = first ? (sure ? '' : '비슷한 곡') : out ? '곡을 찾지 못했습니다' : '인식하지 못했습니다';
+  result.setAttribute('aria-label', first ? `인식 결과: ${first.song.title}` : $('resultTitle').textContent);
   $('hero').className = sure ? 'sure' : '';
   $('hero').replaceChildren(...(first ? [songCard(first.song, 'div')] : []));
   $('othersList').replaceChildren(...others.map((f) => songCard(f.song)));
@@ -241,12 +238,20 @@ function expand(on) {
   $('others').classList.toggle('open', on);
   $('others').inert = !on;
   $('more').setAttribute('aria-expanded', on);
-  $('more').textContent = on ? '접기' : `더 보기 (${$('othersList').children.length})`;
+  $('more').setAttribute('aria-label', on ? '다른 후보 접기' : '다른 후보 보기');
 }
 $('more').onclick = () => expand(!$('others').classList.contains('open'));
 
 /* ---------- 검색 ---------- */
-const MAX_HITS = 30;
+const PAGE = 30; // 한 번에 그리는 곡 수. 아래로 내리면 이어서 그립니다.
+let rest = [];
+function drawMore() {
+  $('searchList').append(...rest.splice(0, PAGE).map((s) => songCard(s)));
+}
+finder.querySelector('.body').onscroll = (e) => {
+  const b = e.target;
+  if (rest.length && b.scrollTop + b.clientHeight > b.scrollHeight - 600) drawMore();
+};
 function openSearch(from) {
   $('query').value = '';
   renderSearch();
@@ -261,21 +266,22 @@ async function renderSearch() {
   try {
     const [songs, all] = await Promise.all([byId, songsReady]);
     if (q !== $('query').value) return;
-    let cards, note = '';
+    let cards = [], note = '';
+    rest = [];
     if (typing) {
-      const hits = search(all, q, MAX_HITS);
-      cards = hits.map((h) => songCard(h.song));
-      note = !hits.length ? '검색 결과가 없습니다.' : hits.length === MAX_HITS ? `앞의 ${MAX_HITS}곡만 표시합니다. 더 입력해 좁혀 주세요.` : '';
+      rest = search(all, q, Infinity).map((h) => h.song);
+      if (!rest.length) note = '검색 결과 없음';
     } else if (tab === 'recent') {
       cards = getRecent().map(([id, code]) => [songs.get(id), songs.get(id)?.charts.find((c) => c.code === code)])
         .filter(([s, c]) => s && c).map(([s, c]) => recentCard(s, c));
-      if (!cards.length) note = '채보를 열면 여기에 남습니다.';
+      if (!cards.length) note = '최근 본 채보 없음';
     } else {
-      cards = getFavorites().map((id) => songs.get(id)).filter(Boolean).map((s) => songCard(s));
-      if (!cards.length) note = '곡의 별을 누르면 여기에 모입니다.';
+      rest = getFavorites().map((id) => songs.get(id)).filter(Boolean);
+      if (!rest.length) note = '즐겨찾기 없음';
     }
     $('searchNote').textContent = note;
     $('searchList').replaceChildren(...cards);
+    drawMore();
     finder.querySelector('.body').scrollTop = 0;
   } catch (e) { $('searchNote').textContent = e.message; }
 }
@@ -318,7 +324,7 @@ sheet.setup(viewer, () => {
 /* ---------- 시작 ---------- */
 setAuto(getSetting('auto', true));
 startCamera();
-loading = '인식 준비 중… (처음 한 번만 약 17MB)';
+loading = '준비 중…';
 showStatus();
 const ready = rowsReady.then((rows) => ask('load', { rows }));
 ready
@@ -326,7 +332,7 @@ ready
   .catch((e) => { console.error(e); loading = '준비에 실패했습니다. 인터넷 연결을 확인해 주세요.'; showStatus(); throw e; })
   // 자켓은 인식 준비가 끝난 뒤에 받습니다. 받는 중에도 앱을 쓸 수 있습니다.
   .then(() => preload((done, total) => {
-    loading = done < total ? `자켓 받는 중… ${Math.round((done / total) * 100)}% (처음 한 번만, ${Math.ceil(total / 1e6)}MB)` : '';
+    loading = done < total ? `자켓 ${Math.round((done / total) * 100)}%` : '';
     showStatus();
   }))
   .catch((e) => { console.warn(e); if (loading.startsWith('자켓')) { loading = ''; showStatus(); } });

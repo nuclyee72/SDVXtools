@@ -10,7 +10,7 @@ const video = $('video'), guide = $('guide'), result = $('result'), finder = $('
 
 /* ---------- 데이터와 OCR ---------- */
 const rowsReady = fetch('data/songs.json').then((r) => {
-  if (!r.ok) throw new Error('곡 목록을 불러오지 못했습니다.');
+  if (!r.ok) throw new Error('Could not load the song list.');
   return r.json();
 });
 const songsReady = rowsReady.then(buildIndex);
@@ -26,7 +26,7 @@ worker.onmessage = ({ data }) => {
   data.error ? job?.reject(new Error(data.error)) : job?.resolve(data.result);
 };
 worker.onerror = () => {
-  for (const j of jobs.values()) j.reject(new Error('인식 모듈을 시작하지 못했습니다.'));
+  for (const j of jobs.values()) j.reject(new Error('Could not start the scanner.'));
   jobs.clear();
 };
 const ask = (type, { image, rows } = {}) => new Promise((resolve, reject) => {
@@ -38,7 +38,7 @@ const ask = (type, { image, rows } = {}) => new Promise((resolve, reject) => {
 let stream = null, starting = false;
 async function startCamera() {
   if (stream || starting || sheet.isOpen(viewer)) return;
-  if (!navigator.mediaDevices?.getUserMedia) return cameraOff('이 브라우저에서는 실시간 카메라를 쓸 수 없습니다. 아래 사진 버튼을 눌러 주세요.');
+  if (!navigator.mediaDevices?.getUserMedia) return cameraOff('Live camera is not available in this browser. Use the photo button instead.');
   starting = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -53,8 +53,8 @@ async function startCamera() {
   } catch (e) {
     stopCamera();
     cameraOff(e.name === 'NotAllowedError'
-      ? '카메라 권한이 꺼져 있습니다. 브라우저 설정에서 허용하거나 사진 버튼을 눌러 주세요.'
-      : '카메라를 열지 못했습니다. 사진 버튼을 눌러 주세요.');
+      ? 'Camera access is off. Allow it in your browser settings or use the photo button.'
+      : 'Could not open the camera. Use the photo button instead.');
   } finally { starting = false; }
 }
 function stopCamera() {
@@ -85,7 +85,7 @@ const guideImage = () => toImage(video, ...guideArea());
 /* ---------- 인식 ---------- */
 let busy = false, loading = '', autoHint = '';
 // 인식 중 문구가 우선이고, 평소에는 내려받기 진행 상황을 보여 줍니다.
-const showStatus = () => { status.textContent = busy ? '곡을 찾는 중…' : loading || autoHint; };
+const showStatus = () => { status.textContent = busy ? 'Scanning…' : loading || autoHint; };
 async function recognize(read) {
   if (busy) return;
   busy = true;
@@ -93,7 +93,7 @@ async function recognize(read) {
   document.body.classList.add('busy');
   try {
     const [songs, out] = await Promise.all([byId, read()]);
-    console.debug(`${out.lines.length}/${out.total}줄, ${Math.round(out.ms)}ms`, out.lines.map((l) => l.text));
+    console.debug(`${out.lines.length}/${out.total} lines, ${Math.round(out.ms)}ms`, out.lines.map((l) => l.text));
     if (out.found[0]) auto.seen(out.found[0].id);
     showResult(toSongs(out, songs), out);
   } catch (e) {
@@ -118,7 +118,7 @@ const auto = createAuto({
     showResult(toSongs(out, await byId), out);
   },
   onState: (s) => {
-    autoHint = { hint: '더 가까이', paused: '눌러서 다시 찾기' }[s] ?? '';
+    autoHint = { hint: 'Move closer', paused: 'Tap to resume' }[s] ?? '';
     showStatus();
   },
 });
@@ -175,7 +175,7 @@ function star(song) {
   b.type = 'button';
   b.dataset.id = song.id;
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
-  b.setAttribute('aria-label', `${song.title} 즐겨찾기`);
+  b.setAttribute('aria-label', `Favorite ${song.title}`);
   b.setAttribute('aria-pressed', isFavorite(song.id));
   b.onclick = () => {
     const on = toggleFavorite(song.id);
@@ -195,8 +195,8 @@ function chartButton(song, c) {
       e.preventDefault();
       openViewer(`${song.title} ${c.name} ${c.level}`, b.href);
     };
-    b.setAttribute('aria-label', `${song.title} ${c.name} ${c.level} 채보 열기`);
-  } else b.title = '사이트에 채보가 없습니다';
+    b.setAttribute('aria-label', `Open chart: ${song.title} ${c.name} ${c.level}`);
+  } else b.title = 'No chart available';
   return b;
 }
 // 최근 본 채보: 그 난이도 하나만 오른쪽에 둡니다.
@@ -224,8 +224,8 @@ function songCard(song, tag = 'li') {
 function showResult(found, out) {
   const sure = isSure(found);
   const [first, ...others] = found;
-  $('resultTitle').textContent = first ? (sure ? '' : '비슷한 곡') : out ? '곡을 찾지 못했습니다' : '인식하지 못했습니다';
-  result.setAttribute('aria-label', first ? `인식 결과: ${first.song.title}` : $('resultTitle').textContent);
+  $('resultTitle').textContent = first ? (sure ? '' : 'Possible match') : out ? 'No match found' : 'Scan failed';
+  result.setAttribute('aria-label', first ? `Match: ${first.song.title}` : $('resultTitle').textContent);
   $('hero').className = sure ? 'sure' : '';
   $('hero').replaceChildren(...(first ? [songCard(first.song, 'div')] : []));
   $('othersList').replaceChildren(...others.map((f) => songCard(f.song)));
@@ -238,7 +238,7 @@ function expand(on) {
   $('others').classList.toggle('open', on);
   $('others').inert = !on;
   $('more').setAttribute('aria-expanded', on);
-  $('more').setAttribute('aria-label', on ? '다른 후보 접기' : '다른 후보 보기');
+  $('more').setAttribute('aria-label', on ? 'Hide other matches' : 'Show other matches');
 }
 $('more').onclick = () => expand(!$('others').classList.contains('open'));
 
@@ -270,14 +270,14 @@ async function renderSearch() {
     rest = [];
     if (typing) {
       rest = search(all, q, Infinity).map((h) => h.song);
-      if (!rest.length) note = '검색 결과 없음';
+      if (!rest.length) note = 'No results';
     } else if (tab === 'recent') {
       cards = getRecent().map(([id, code]) => [songs.get(id), songs.get(id)?.charts.find((c) => c.code === code)])
         .filter(([s, c]) => s && c).map(([s, c]) => recentCard(s, c));
-      if (!cards.length) note = '최근 본 채보 없음';
+      if (!cards.length) note = 'No recent charts';
     } else {
       rest = getFavorites().map((id) => songs.get(id)).filter(Boolean);
-      if (!rest.length) note = '즐겨찾기 없음';
+      if (!rest.length) note = 'No favorites';
     }
     $('searchNote').textContent = note;
     $('searchList').replaceChildren(...cards);
@@ -324,16 +324,16 @@ sheet.setup(viewer, () => {
 /* ---------- 시작 ---------- */
 setAuto(getSetting('auto', true));
 startCamera();
-loading = '준비 중…';
+loading = 'Loading…';
 showStatus();
 const ready = rowsReady.then((rows) => ask('load', { rows }));
 ready
   .then(() => { loading = ''; showStatus(); document.body.dataset.ready = '1'; })
-  .catch((e) => { console.error(e); loading = '준비에 실패했습니다. 인터넷 연결을 확인해 주세요.'; showStatus(); throw e; })
+  .catch((e) => { console.error(e); loading = 'Loading failed. Check your connection.'; showStatus(); throw e; })
   // 자켓은 인식 준비가 끝난 뒤에 받습니다. 받는 중에도 앱을 쓸 수 있습니다.
   .then(() => preload((done, total) => {
-    loading = done < total ? `자켓 ${Math.round((done / total) * 100)}%` : '';
+    loading = done < total ? `Jackets ${Math.round((done / total) * 100)}%` : '';
     showStatus();
   }))
-  .catch((e) => { console.warn(e); if (loading.startsWith('자켓')) { loading = ''; showStatus(); } });
+  .catch((e) => { console.warn(e); if (loading.startsWith('Jackets')) { loading = ''; showStatus(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

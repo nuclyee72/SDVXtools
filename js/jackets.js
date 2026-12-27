@@ -70,5 +70,5 @@ export async function preload(onProgress) {
       onProgress(done += t.size, total);
     }
   }));
-  if (failed) throw new Error(`자켓 묶음 ${failed}개를 받지 못했습니다.`);
+  if (failed) throw new Error(`${failed} jacket packs failed to download.`);
 }

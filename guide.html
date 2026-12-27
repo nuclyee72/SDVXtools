@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-os="ios">
+<html lang="en" data-os="pc">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -32,7 +32,6 @@ ol > li { counter-increment: n; position: relative; padding-left: 44px; }
 ol > li::before { content: counter(n); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
 dt { font-weight: 600; }
 dd { color: var(--dim); }
-dd + dt, div[data-for] + dt { margin-top: 16px; }
 dl > div { margin-bottom: 16px; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-weight: 600; vertical-align: middle; }
@@ -43,73 +42,67 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 <svg style="display:none"><symbol id="i-me" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20a7.5 7.5 0 0 1 15 0"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></symbol></svg>
 <main>
 <header>
-  <h1><span lang="en">Update VADDICT with one tap</span><span lang="ko">VADDICT 한&nbsp;번에 갱신하기</span></h1>
+  <h1><span lang="en">Update VADDICT in Chrome</span><span lang="ko">Chrome에서 VADDICT&nbsp;갱신하기</span></h1>
   <button id="lang" type="button"><span lang="en">한국어</span><span lang="ko">English</span></button>
 </header>
 <p class="dim" style="margin-top:12px"><span lang="en">Set it up once. You need an e-amusement account with the Basic course.</span><span lang="ko">설치는 처음 한 번만 하면 됩니다. e-amusement 베이직 코스에 가입된 계정이 필요합니다.</span></p>
 
 <div id="os" role="group" aria-label="Device">
-  <button type="button" data-set="ios">iPhone</button><button type="button" data-set="android">Android</button><button type="button" data-set="pc">PC</button>
+  <button type="button" data-set="pc">PC</button><button type="button" data-set="android">Android</button><button type="button" data-set="ios">iPhone</button>
 </div>
 
 <h2><span lang="en">Set up</span><span lang="ko">설치</span></h2>
-<ol data-for="ios">
-  <li>
-    <p lang="en">Open this page in Safari. The home screen app cannot install scripts.</p><p lang="ko">이 페이지를 Safari에서 엽니다. 홈 화면 앱에서는 설치할 수 없습니다.</p>
-    <button class="btn copy" type="button"><span lang="en">Copy page link</span><span lang="ko">페이지 링크 복사</span></button>
-  </li>
-  <li>
-    <p lang="en">Install the free Userscripts app.</p><p lang="ko">무료 앱 Userscripts를 설치합니다.</p>
-    <a class="btn" href="https://apps.apple.com/app/userscripts/id1463298887" target="_blank" rel="noopener noreferrer">App Store</a>
-  </li>
-  <li>
-    <p lang="en">In Settings → Apps → Safari → Extensions, turn on Userscripts. On iOS 17 or older, it is Settings → Safari → Extensions.</p>
-    <p lang="ko">설정 → 앱 → Safari → 확장 프로그램에서 Userscripts를 켭니다. iOS 17 이하는 설정 → Safari → 확장 프로그램입니다.</p>
-  </li>
-  <li>
-    <p lang="en">Tap the button below. A page full of code opens, which is expected.</p><p lang="ko">아래 버튼을 누릅니다. 코드가 가득한 화면이 나오면 정상입니다.</p>
-    <a class="btn main" href="userscript/sdvx-vaddict.user.js"><svg aria-hidden="true"><use href="#i-down"/></svg><span lang="en">Install script</span><span lang="ko">스크립트 설치</span></a>
-  </li>
-  <li>
-    <p lang="en">On that page, tap the menu button in the address bar, choose Userscripts, then tap the install message. If Safari asks for access, allow it.</p>
-    <p lang="ko">그 화면에서 주소창의 메뉴 버튼을 누르고 Userscripts를 고른 뒤, 설치 안내를 눌러 설치합니다. Safari가 접근 권한을 물으면 허용합니다.</p>
-  </li>
-</ol>
-<ol data-for="android">
-  <li>
-    <p lang="en">Open this page in Firefox. Chrome on Android cannot run scripts.</p><p lang="ko">이 페이지를 Firefox에서 엽니다. 안드로이드 Chrome에서는 스크립트를 쓸 수 없습니다.</p>
-    <button class="btn copy" type="button"><span lang="en">Copy page link</span><span lang="ko">페이지 링크 복사</span></button>
-  </li>
-  <li>
-    <p lang="en">Add Tampermonkey to Firefox.</p><p lang="ko">Firefox에 Tampermonkey를 추가합니다.</p>
-    <a class="btn" href="https://addons.mozilla.org/android/addon/tampermonkey/" target="_blank" rel="noopener noreferrer">Tampermonkey</a>
-  </li>
-  <li>
-    <p lang="en">Tap the button below, then confirm the install.</p><p lang="ko">아래 버튼을 누르고, 나오는 화면에서 설치를 확인합니다.</p>
-    <a class="btn main" href="userscript/sdvx-vaddict.user.js"><svg aria-hidden="true"><use href="#i-down"/></svg><span lang="en">Install script</span><span lang="ko">스크립트 설치</span></a>
-  </li>
-</ol>
 <ol data-for="pc">
   <li>
     <p lang="en">Add Tampermonkey to Chrome.</p><p lang="ko">Chrome에 Tampermonkey를 추가합니다.</p>
     <a class="btn" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>
   </li>
   <li>
-    <p lang="en">Right-click the Tampermonkey icon, choose Manage extension, and turn on Allow User Scripts. Scripts do not run without it.</p>
-    <p lang="ko">Tampermonkey 아이콘을 우클릭해 ‘확장 프로그램 관리’를 열고, ‘사용자 스크립트 허용’(Allow User Scripts)을 켭니다. 꺼져 있으면 스크립트가 실행되지 않습니다.</p>
+    <p lang="en">Right-click the Tampermonkey icon, choose Manage extension, and turn on Allow User Scripts. Scripts do not run without it.</p><p lang="ko">Tampermonkey 아이콘을 우클릭해 ‘확장 프로그램 관리’를 열고, ‘사용자 스크립트 허용’(Allow User Scripts)을 켭니다. 꺼져 있으면 스크립트가 실행되지 않습니다.</p>
   </li>
   <li>
-    <p lang="en">Click the button below, then confirm the install.</p><p lang="ko">아래 버튼을 누르고, 나오는 화면에서 설치를 확인합니다.</p>
+    <p lang="en">Click the button below. When the Tampermonkey page opens, click Install.</p><p lang="ko">아래 버튼을 누르고, Tampermonkey 화면이 열리면 ‘설치’를 누릅니다.</p>
     <a class="btn main" href="userscript/sdvx-vaddict.user.js"><svg aria-hidden="true"><use href="#i-down"/></svg><span lang="en">Install script</span><span lang="ko">스크립트 설치</span></a>
+  </li>
+</ol>
+<ol data-for="android">
+  <li>
+    <p lang="en">Open this page in the Chrome app, not in the home screen app.</p><p lang="ko">이 페이지를 홈 화면 앱이 아니라 Chrome 앱에서 엽니다.</p>
+    <button class="btn copy" type="button" data-copy="page"><span lang="en">Copy page link</span><span lang="ko">페이지 링크 복사</span></button>
+  </li>
+  <li>
+    <p lang="en">Tap ⋮, then ☆ to bookmark this page.</p><p lang="ko">⋮ 메뉴에서 ☆를 눌러 이 페이지를 북마크에 추가합니다.</p>
+  </li>
+  <li>
+    <p lang="en">Copy VADDICT’s official update code.</p><p lang="ko">VADDICT 공식 갱신 코드를 복사합니다.</p>
+    <button class="btn main copy" type="button" data-copy="code"><span lang="en">Copy code</span><span lang="ko">코드 복사</span></button>
+  </li>
+  <li>
+    <p lang="en">In ⋮ → Bookmarks, tap ⋮ next to the new bookmark, then Edit. Change the name to <b>vup</b>, replace the URL with the copied code, and save.</p><p lang="ko">⋮ → 북마크에서 방금 추가한 북마크 옆의 ⋮ → 수정을 누릅니다. 이름을 <b>vup</b>으로 바꾸고, URL을 지운 자리에 복사한 코드를 붙여 넣어 저장합니다.</p>
+  </li>
+</ol>
+<ol data-for="ios">
+  <li>
+    <p lang="en">Open this page in the Chrome app, not in the home screen app.</p><p lang="ko">이 페이지를 홈 화면 앱이 아니라 Chrome 앱에서 엽니다.</p>
+    <button class="btn copy" type="button" data-copy="page"><span lang="en">Copy page link</span><span lang="ko">페이지 링크 복사</span></button>
+  </li>
+  <li>
+    <p lang="en">Tap ⋯, then Add to Bookmarks.</p><p lang="ko">⋯ 메뉴에서 ‘북마크에 추가’를 누릅니다.</p>
+  </li>
+  <li>
+    <p lang="en">Copy VADDICT’s official update code.</p><p lang="ko">VADDICT 공식 갱신 코드를 복사합니다.</p>
+    <button class="btn main copy" type="button" data-copy="code"><span lang="en">Copy code</span><span lang="ko">코드 복사</span></button>
+  </li>
+  <li>
+    <p lang="en">In ⋯ → Bookmarks, touch and hold the new bookmark, then tap Edit. Change the name to <b>vup</b>, replace the URL with the copied code, and save.</p><p lang="ko">⋯ → 북마크에서 방금 추가한 북마크를 길게 눌러 수정을 엽니다. 이름을 <b>vup</b>으로 바꾸고, URL을 지운 자리에 복사한 코드를 붙여 넣어 저장합니다.</p>
   </li>
 </ol>
 
 <h2><span lang="en">Update</span><span lang="ko">갱신</span></h2>
-<ol>
+<ol data-for="pc">
   <li>
     <p lang="en">In SDVX Charts, tap <span class="chip"><svg role="img" aria-label="the person icon"><use href="#i-me"/></svg></span> at the top left, then <span class="chip">Update VADDICT<svg aria-hidden="true"><use href="#i-up"/></svg></span>. The button below does the same.</p>
     <p lang="ko">SDVX Charts 왼쪽 위의 <span class="chip"><svg role="img" aria-label="사람 아이콘"><use href="#i-me"/></svg></span> 를 누르고 <span class="chip">Update VADDICT<svg aria-hidden="true"><use href="#i-up"/></svg></span> 를 누릅니다. 아래 버튼도 같은 기능입니다.</p>
-    <p data-for="android" class="dim"><span lang="en">Use SDVX Charts in Firefox for this step.</span><span lang="ko">이때는 SDVX Charts도 Firefox에서 열어야 합니다.</span></p>
     <a class="btn" href="https://p.eagate.573.jp/game/sdvx/vii/playdata/profile/index.html?vaddict=1" target="_blank" rel="noopener noreferrer">Update VADDICT<svg aria-hidden="true"><use href="#i-up"/></svg></a>
   </li>
   <li>
@@ -122,33 +115,52 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
     <p lang="en">Keep the page open for 1–2 minutes, until the VADDICT result appears.</p><p lang="ko">VADDICT 결과 화면이 나올 때까지 1~2분 동안 페이지를 닫지 않고 기다립니다.</p>
   </li>
 </ol>
+<ol data-for="android ios">
+  <li>
+    <p lang="en">Open your SDVX profile in the Chrome app and log in if asked.</p><p lang="ko">Chrome 앱에서 SDVX 프로필을 열고, 필요하면 로그인합니다.</p>
+    <a class="btn" href="https://p.eagate.573.jp/game/sdvx/vii/playdata/profile/index.html" target="_blank" rel="noopener noreferrer">SDVX profile</a>
+  </li>
+  <li>
+    <p lang="en">On the profile page, type <b>vup</b> in the address bar and tap the bookmark in the list. Do not press Enter or Go.</p><p lang="ko">프로필 화면의 주소창에 <b>vup</b>을 입력하고, 아래 목록에 나온 북마크를 누릅니다. 키보드의 이동 버튼은 누르지 않습니다.</p>
+  </li>
+  <li>
+    <p lang="en">Tap OK on the Japanese message from VADDICT.</p><p lang="ko">VADDICT의 일본어 확인 창에서 ‘확인’을 누릅니다.</p>
+  </li>
+  <li>
+    <p lang="en">Keep the page open for 1–2 minutes, until the VADDICT result appears.</p><p lang="ko">VADDICT 결과 화면이 나올 때까지 1~2분 동안 페이지를 닫지 않고 기다립니다.</p>
+  </li>
+</ol>
 
-<h2><span lang="en">If nothing happens</span><span lang="ko">아무 일도 일어나지 않을 때</span></h2>
+<h2><span lang="en">If it does not work</span><span lang="ko">안 될 때</span></h2>
 <dl>
-  <div data-for="ios">
-    <dt><span lang="en">Started from the home screen app</span><span lang="ko">홈 화면 앱에서 시작했을 때</span></dt>
-    <dd><span lang="en">Tap the compass icon on the SDVX page to reopen it in Safari.</span><span lang="ko">열린 SDVX 페이지에서 나침반 아이콘을 눌러 Safari로 다시 엽니다.</span></dd>
-  </div>
-  <div data-for="ios">
-    <dt><span lang="en">The extension has no access</span><span lang="ko">확장 프로그램 권한이 없을 때</span></dt>
-    <dd><span lang="en">On the SDVX page, open Userscripts from the address bar menu and allow access to 573.jp.</span><span lang="ko">SDVX 페이지에서 주소창 메뉴의 Userscripts를 열고 573.jp 접근을 허용합니다.</span></dd>
-  </div>
-  <div data-for="android">
-    <dt><span lang="en">The page opened in Chrome</span><span lang="ko">페이지가 Chrome에서 열렸을 때</span></dt>
-    <dd><span lang="en">Open SDVX Charts in Firefox and start again there.</span><span lang="ko">Firefox에서 SDVX Charts를 열고 다시 시작합니다.</span></dd>
+  <div data-for="pc">
+    <dt><span lang="en">Install script shows only code</span><span lang="ko">스크립트 설치를 눌렀는데 코드만 보일 때</span></dt>
+    <dd><span lang="en">Reload that page. If it still shows code, check that Tampermonkey is turned on.</span><span lang="ko">그 화면을 새로고침합니다. 그래도 코드만 보이면 Tampermonkey가 켜져 있는지 확인합니다.</span></dd>
   </div>
   <div data-for="pc">
-    <dt><span lang="en">Allow User Scripts is off</span><span lang="ko">‘사용자 스크립트 허용’이 꺼져 있을 때</span></dt>
-    <dd><span lang="en">Turn it on as in step 2, then reload. Chrome 137 or older uses Developer mode on the extensions page instead.</span><span lang="ko">설치 2번대로 켜고 새로고침합니다. Chrome 137 이하는 확장 프로그램 페이지의 ‘개발자 모드’를 켭니다.</span></dd>
+    <dt><span lang="en">The SDVX profile opens but nothing starts</span><span lang="ko">SDVX 프로필만 열리고 시작되지 않을 때</span></dt>
+    <dd><span lang="en">Turn on Allow User Scripts as in step 2, then tap Update VADDICT again. Chrome 137 or older uses Developer mode on the extensions page instead.</span><span lang="ko">설치 2번의 ‘사용자 스크립트 허용’을 켜고 Update VADDICT를 다시 누릅니다. Chrome 137 이하는 확장 프로그램 페이지의 ‘개발자 모드’를 켭니다.</span></dd>
   </div>
-  <div>
+  <div data-for="pc">
     <dt><span lang="en">Login took more than 10 minutes</span><span lang="ko">로그인에 10분 넘게 걸렸을 때</span></dt>
     <dd><span lang="en">Tap Update VADDICT again.</span><span lang="ko">Update VADDICT를 다시 누릅니다.</span></dd>
+  </div>
+  <div data-for="android ios">
+    <dt><span lang="en">A web search opened</span><span lang="ko">웹 검색 화면이 나왔을 때</span></dt>
+    <dd><span lang="en">Go back and tap the bookmark in the list under the address bar.</span><span lang="ko">뒤로 돌아가 주소창 아래 목록에서 북마크를 누릅니다.</span></dd>
+  </div>
+  <div data-for="android ios">
+    <dt><span lang="en">Opened from the bookmarks menu</span><span lang="ko">북마크 메뉴에서 눌렀을 때</span></dt>
+    <dd><span lang="en">It may not run from there. Start it from the address bar on the SDVX profile page.</span><span lang="ko">거기서는 실행되지 않을 수 있습니다. SDVX 프로필 화면의 주소창에서 실행합니다.</span></dd>
+  </div>
+  <div data-for="android ios">
+    <dt><span lang="en">The address bar cannot be edited</span><span lang="ko">주소창에 입력할 수 없을 때</span></dt>
+    <dd><span lang="en">The page is open inside the home screen app. Open it in the Chrome app.</span><span lang="ko">홈 화면 앱 안에서 열린 상태입니다. Chrome 앱에서 다시 엽니다.</span></dd>
   </div>
 </dl>
 
 <h2><span lang="en">Your data</span><span lang="ko">개인정보</span></h2>
-<p class="dim"><span lang="en">The script never reads or stores your ID, password or cookies. It only starts VADDICT’s official updater, which sends your play data to VADDICT.</span><span lang="ko">스크립트는 아이디, 비밀번호, 쿠키를 읽거나 저장하지 않습니다. VADDICT 공식 갱신 코드를 실행할 뿐이며, 플레이 데이터는 그 코드가 VADDICT로 보냅니다.</span></p>
+<p class="dim"><span lang="en">Your ID, password and cookies are never read or stored here. This only starts VADDICT’s official updater, which sends your play data to VADDICT.</span><span lang="ko">아이디, 비밀번호, 쿠키는 읽거나 저장하지 않습니다. VADDICT 공식 갱신 코드를 실행할 뿐이며, 플레이 데이터는 그 코드가 VADDICT로 보냅니다.</span></p>
 <a class="btn" href="./" style="margin-top:28px"><span lang="en">Open SDVX Charts</span><span lang="ko">SDVX Charts 열기</span></a>
 </main>
 <script>
@@ -165,9 +177,11 @@ for (const b of buttons) b.onclick = () => setOs(b.dataset.set);
 root.lang = navigator.language.startsWith('ko') ? 'ko' : 'en';
 document.getElementById('lang').onclick = () => { root.lang = root.lang === 'ko' ? 'en' : 'ko'; };
 
+// VADDICT 등록 페이지에 있는 공식 북마클릿 그대로입니다.
+const CODE = `javascript:(function(){var%20d=document;var%20url='https://vaddict.b35.jp/regist_nabla.js';var%20e=d.createElement('script');e.src=url;d.getElementsByTagName('head')[0].appendChild(e);})()`;
 for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
-  const url = location.origin + location.pathname, before = b.innerHTML;
-  try { await navigator.clipboard.writeText(url); } catch { prompt('', url); return; }
+  const text = b.dataset.copy === 'code' ? CODE : location.origin + location.pathname, before = b.innerHTML;
+  try { await navigator.clipboard.writeText(text); } catch { prompt('', text); return; }
   b.textContent = root.lang === 'ko' ? '복사했습니다' : 'Copied';
   b.disabled = true;
   setTimeout(() => { b.innerHTML = before; b.disabled = false; }, 1500);

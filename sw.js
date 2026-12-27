@@ -12,7 +12,8 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.pack')) return;
+  // .user.js를 여기서 응답하면 Tampermonkey가 설치 링크를 알아채지 못하고 코드만 보입니다.
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /\.(pack|user\.js)$/.test(url.pathname)) return;
   const heavy = /\/(models|vendor)\//.test(url.pathname);
   e.respondWith((async () => {
     const cache = await caches.open(heavy ? HEAVY : APP);

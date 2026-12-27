@@ -2,16 +2,17 @@
 // models/나 vendor/ 파일을 바꾸면 HEAVY의 숫자를 올려야 합니다.
 const HEAVY = 'heavy-1';
 const APP = 'app-1';
+const JACKETS = 'jackets-1'; // js/jackets.js가 직접 관리합니다.
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== HEAVY && k !== APP) await caches.delete(k);
+  for (const k of await caches.keys()) if (![HEAVY, APP, JACKETS].includes(k)) await caches.delete(k);
   await self.clients.claim();
 })()));
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.pack')) return;
   const heavy = /\/(models|vendor)\//.test(url.pathname);
   e.respondWith((async () => {
     const cache = await caches.open(heavy ? HEAVY : APP);

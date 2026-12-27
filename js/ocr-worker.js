@@ -205,11 +205,16 @@ async function read(img) {
   };
 }
 
-self.onmessage = async ({ data: { id, type, image, rows } }) => {
+// 자동 인식과 직접 촬영이 겹쳐도 한 번에 하나씩 처리합니다.
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => {
+  if (data.rows) index = buildIndex(data.rows);
+  queue = queue.then(() => handle(data));
+};
+async function handle({ id, type, image }) {
   try {
-    if (rows) index = buildIndex(rows);
     self.postMessage({ id, result: type === 'load' ? (await load(), true) : await read(image) });
   } catch (e) {
     self.postMessage({ id, error: String(e?.message ?? e) });
   }
-};
+}

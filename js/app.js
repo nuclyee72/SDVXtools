@@ -1,6 +1,9 @@
 import { buildIndex, isSure, search, chartUrl } from './match.js';
 import * as sheet from './sheet.js';
 import { toImage, readPhoto } from './reader.js';
+import { jacketUrl, readyUrl, preload } from './jackets.js';
+import { getFavorites, getRecent, isFavorite, toggleFavorite, addRecent, getSetting, setSetting } from './saved.js';
+import { createAuto } from './auto.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), guide = $('guide'), result = $('result'), finder = $('search'), viewer = $('viewer'), status = $('status');
@@ -67,7 +70,7 @@ document.addEventListener('visibilitychange', () => (document.hidden ? stopCamer
 
 /* ---------- 이미지 준비 ---------- */
 // 화면의 가이드 위치를 카메라 원본 좌표로 바꿉니다(object-fit: cover).
-function guideImage() {
+function guideArea() {
   const v = video.getBoundingClientRect(), b = guide.getBoundingClientRect();
   const vw = video.videoWidth, vh = video.videoHeight;
   const k = Math.max(v.width / vw, v.height / vh);
@@ -75,29 +78,57 @@ function guideImage() {
   const pad = b.width * 0.05;
   const x0 = Math.max(0, (b.left - v.left - pad - ox) / k), y0 = Math.max(0, (b.top - v.top - pad - oy) / k);
   const x1 = Math.min(vw, (b.right - v.left + pad - ox) / k), y1 = Math.min(vh, (b.bottom - v.top + pad - oy) / k);
-  return toImage(video, x0, y0, x1 - x0, y1 - y0);
+  return [x0, y0, x1 - x0, y1 - y0];
 }
+const guideImage = () => toImage(video, ...guideArea());
 
 /* ---------- 인식 ---------- */
-let busy = false;
+let busy = false, loading = '', autoHint = '';
+// 인식 중 문구가 우선이고, 평소에는 내려받기 진행 상황을 보여 줍니다.
+const showStatus = () => { status.textContent = busy ? '곡을 찾는 중…' : loading || autoHint; };
 async function recognize(read) {
   if (busy) return;
   busy = true;
+  showStatus();
   document.body.classList.add('busy');
   try {
-    status.textContent = '곡을 찾는 중…';
     const [songs, out] = await Promise.all([byId, read()]);
     console.debug(`${out.lines.length}/${out.total}줄, ${Math.round(out.ms)}ms`, out.lines.map((l) => l.text));
-    showResult(out.found.map((f) => ({ song: songs.get(f.id), score: f.score })), out);
+    if (out.found[0]) auto.seen(out.found[0].id);
+    showResult(toSongs(out, songs), out);
   } catch (e) {
     console.error(e);
     showResult([], null);
   } finally {
     busy = false;
-    status.textContent = '';
+    showStatus();
     document.body.classList.remove('busy');
   }
 }
+
+const toSongs = (out, songs) => out.found.map((f) => ({ song: songs.get(f.id), score: f.score }));
+
+/* ---------- 자동 인식 ---------- */
+const auto = createAuto({
+  canRun: () => document.body.dataset.ready && stream && !busy && !document.hidden && !sheet.anyOpen(),
+  draw: (g, w, h) => g.drawImage(video, ...guideArea(), 0, 0, w, h),
+  read: () => ask('read', { image: guideImage() }),
+  onFound: async (out) => {
+    navigator.vibrate?.(40);
+    showResult(toSongs(out, await byId), out);
+  },
+  onState: (s) => {
+    autoHint = { hint: '조금 더 가까이, 네모에 꽉 차게 맞춰 주세요', paused: '자동 인식을 멈췄습니다. 화면을 누르면 다시 찾습니다' }[s] ?? '';
+    showStatus();
+  },
+});
+function setAuto(on) {
+  $('auto').setAttribute('aria-checked', on);
+  setSetting('auto', on);
+  auto.set(on);
+}
+$('auto').onclick = () => setAuto($('auto').getAttribute('aria-checked') !== 'true');
+document.querySelector('main').addEventListener('click', () => auto.resume());
 
 $('shoot').onclick = () => recognize(async () => {
   const image = guideImage();
@@ -126,25 +157,65 @@ function el(tag, cls, text) {
   if (text != null) n.textContent = text;
   return n;
 }
+function jacket(id) {
+  const box = el('div', 'jacket');
+  const show = (url) => {
+    const img = el('img');
+    img.alt = '';
+    img.src = url;
+    box.append(img);
+  };
+  const now = readyUrl(id);
+  if (now) show(now);
+  else jacketUrl(id).then((url) => { if (url) show(url); });
+  return box;
+}
+function star(song) {
+  const b = el('button', 'star');
+  b.type = 'button';
+  b.dataset.id = song.id;
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
+  b.setAttribute('aria-label', `${song.title} 즐겨찾기`);
+  b.setAttribute('aria-pressed', isFavorite(song.id));
+  b.onclick = () => {
+    const on = toggleFavorite(song.id);
+    for (const s of document.querySelectorAll('.star')) if (s.dataset.id === song.id) s.setAttribute('aria-pressed', on);
+  };
+  return b;
+}
+function chartButton(song, c) {
+  const b = el(c.open ? 'a' : 'span', `chart ${c.code}`);
+  b.append(el('small', '', c.name), el('b', '', c.level));
+  if (c.open) {
+    b.href = chartUrl(song.id, c.code);
+    b.target = '_blank'; b.rel = 'noopener';
+    b.onclick = (e) => {
+      addRecent(song.id, c.code);
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
+      e.preventDefault();
+      openViewer(`${song.title} ${c.name} ${c.level}`, b.href);
+    };
+    b.setAttribute('aria-label', `${song.title} ${c.name} ${c.level} 채보 열기`);
+  } else b.title = '사이트에 채보가 없습니다';
+  return b;
+}
+// 최근 본 채보: 그 난이도 하나만 오른쪽에 둡니다.
+function recentCard(song, chart) {
+  const card = songCard(song);
+  card.querySelector('.charts').remove();
+  card.querySelector('.star').replaceWith(chartButton(song, chart));
+  card.classList.add('recent');
+  return card;
+}
 function songCard(song, tag = 'li') {
   const card = el(tag, 'song');
-  card.append(el('h3', '', song.title), el('p', 'meta', `${song.artist}${song.bpm ? ` · BPM ${song.bpm}` : ''}`));
+  const text = el('div', 'text');
+  text.append(el('h3', '', song.title), el('p', 'meta', `${song.artist}${song.bpm ? ` · BPM ${song.bpm}` : ''}`));
+  const top = el('div', 'top');
+  top.append(jacket(song.id), text, star(song));
+  card.append(top);
   const row = el('div', 'charts');
-  for (const c of song.charts) {
-    const b = el(c.open ? 'a' : 'span', `chart ${c.code}`);
-    b.append(el('small', '', c.name), el('b', '', c.level));
-    if (c.open) {
-      b.href = chartUrl(song.id, c.code);
-      b.target = '_blank'; b.rel = 'noopener';
-      b.onclick = (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
-        e.preventDefault();
-        openViewer(`${song.title} ${c.name} ${c.level}`, b.href);
-      };
-      b.setAttribute('aria-label', `${song.title} ${c.name} ${c.level} 채보 열기`);
-    } else b.title = '사이트에 채보가 없습니다';
-    row.append(b);
-  }
+  row.append(...song.charts.map((c) => chartButton(song, c)));
   card.append(row);
   return card;
 }
@@ -178,23 +249,45 @@ $('more').onclick = () => expand(!$('others').classList.contains('open'));
 const MAX_HITS = 30;
 function openSearch(from) {
   $('query').value = '';
-  $('searchList').replaceChildren();
-  $('searchNote').textContent = '일본어, 히라가나, 로마자로 찾을 수 있습니다.';
+  renderSearch();
   sheet.open(finder, from);
-  $('query').focus();
+  // 저장한 곡이 있으면 키보드가 목록을 가리지 않게 둡니다.
+  if (from || !(getFavorites().length || getRecent().length)) $('query').focus();
 }
-$('query').oninput = async () => {
+async function renderSearch() {
   const q = $('query').value;
+  const typing = !!q.trim();
+  $('tabs').hidden = typing;
   try {
-    const hits = search(await songsReady, q, MAX_HITS);
+    const [songs, all] = await Promise.all([byId, songsReady]);
     if (q !== $('query').value) return;
-    $('searchNote').textContent = !q.trim() ? '일본어, 히라가나, 로마자로 찾을 수 있습니다.'
-      : !hits.length ? '검색 결과가 없습니다.'
-        : hits.length === MAX_HITS ? `앞의 ${MAX_HITS}곡만 표시합니다. 더 입력해 좁혀 주세요.` : '';
-    $('searchList').replaceChildren(...hits.map((h) => songCard(h.song)));
+    let cards, note = '';
+    if (typing) {
+      const hits = search(all, q, MAX_HITS);
+      cards = hits.map((h) => songCard(h.song));
+      note = !hits.length ? '검색 결과가 없습니다.' : hits.length === MAX_HITS ? `앞의 ${MAX_HITS}곡만 표시합니다. 더 입력해 좁혀 주세요.` : '';
+    } else if (tab === 'recent') {
+      cards = getRecent().map(([id, code]) => [songs.get(id), songs.get(id)?.charts.find((c) => c.code === code)])
+        .filter(([s, c]) => s && c).map(([s, c]) => recentCard(s, c));
+      if (!cards.length) note = '채보를 열면 여기에 남습니다.';
+    } else {
+      cards = getFavorites().map((id) => songs.get(id)).filter(Boolean).map((s) => songCard(s));
+      if (!cards.length) note = '곡의 별을 누르면 여기에 모입니다.';
+    }
+    $('searchNote').textContent = note;
+    $('searchList').replaceChildren(...cards);
     finder.querySelector('.body').scrollTop = 0;
   } catch (e) { $('searchNote').textContent = e.message; }
-};
+}
+let tab;
+function setTab(name) {
+  tab = name;
+  setSetting('tab', name);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === name);
+}
+setTab(getSetting('tab', 'favorites'));
+for (const b of $('tabs').children) b.onclick = () => { setTab(b.dataset.tab); renderSearch(); };
+$('query').oninput = renderSearch;
 $('find').onclick = () => openSearch();
 $('toSearch').onclick = () => openSearch(result);
 
@@ -223,10 +316,18 @@ sheet.setup(viewer, () => {
 });
 
 /* ---------- 시작 ---------- */
+setAuto(getSetting('auto', true));
 startCamera();
-status.textContent = '인식 준비 중… (처음 한 번만 약 17MB)';
+loading = '인식 준비 중… (처음 한 번만 약 17MB)';
+showStatus();
 const ready = rowsReady.then((rows) => ask('load', { rows }));
 ready
-  .then(() => { if (!busy) status.textContent = ''; document.body.dataset.ready = '1'; })
-  .catch((e) => { console.error(e); status.textContent = '준비에 실패했습니다. 인터넷 연결을 확인해 주세요.'; });
+  .then(() => { loading = ''; showStatus(); document.body.dataset.ready = '1'; })
+  .catch((e) => { console.error(e); loading = '준비에 실패했습니다. 인터넷 연결을 확인해 주세요.'; showStatus(); throw e; })
+  // 자켓은 인식 준비가 끝난 뒤에 받습니다. 받는 중에도 앱을 쓸 수 있습니다.
+  .then(() => preload((done, total) => {
+    loading = done < total ? `자켓 받는 중… ${Math.round((done / total) * 100)}% (처음 한 번만, ${Math.ceil(total / 1e6)}MB)` : '';
+    showStatus();
+  }))
+  .catch((e) => { console.warn(e); if (loading.startsWith('자켓')) { loading = ''; showStatus(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

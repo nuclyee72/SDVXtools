@@ -4,6 +4,7 @@ const hooks = new Map();
 const CLOSE_MS = 220;
 
 export const isOpen = (el) => stack.includes(el);
+export const anyOpen = () => stack.length > 0;
 
 export function setup(el, onClose = () => {}) {
   hooks.set(el, onClose);

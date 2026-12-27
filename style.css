@@ -17,9 +17,10 @@ main { --guide: min(92vw, 78dvh, 640px); }
 /* 아이콘은 모두 같은 굵기의 선으로 그립니다. */
 button svg, .side svg, .grab a svg, .go svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #me, #auto { position: absolute; top: calc(14px + env(safe-area-inset-top)); width: 48px; height: 48px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; color: var(--dim); }
-#me { left: 14px; color: var(--text); }
-#auto { right: 14px; }
-#zoom { position: absolute; left: 50%; top: calc(42% + var(--guide) / 3 + 16px); width: 48px; height: 48px; margin-left: -24px; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; font-weight: 600; }
+#me { right: 14px; color: var(--text); }
+#auto { left: 14px; }
+#zoom { position: absolute; right: calc(50% - var(--guide) / 2); top: calc(42% + var(--guide) / 3 + 16px); width: 48px; height: 48px; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; font-weight: 600; }
+@media (orientation: landscape) and (max-height: 500px) { #zoom { top: calc(42% - 24px); right: calc(50% - var(--guide) / 2 - 64px); } }
 #auto[aria-checked="true"] { color: var(--accent); }
 #auto[aria-checked="true"] .off { display: none; }
 .no-camera #auto, .no-camera #zoom, .no-camera #guide, .no-camera video { visibility: hidden; }

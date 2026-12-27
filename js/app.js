@@ -314,6 +314,21 @@ function openViewer(title, url) {
   stopCamera();
 }
 
+/* ---------- 내 프로필 ---------- */
+// SDVX ID는 VADDICT 주소를 만들 때만 쓰고, 이 기기 밖으로 저장하거나 보내지 않습니다.
+function showId(digits) {
+  $('sdvxId').value = digits && `SV-${digits.slice(0, 4)}${digits.length > 4 ? `-${digits.slice(4)}` : ''}`;
+  $('vaddict').href = digits.length === 8 ? `https://vaddict.b35.jp/user.php?player_id=${$('sdvxId').value}` : 'https://vaddict.b35.jp/';
+}
+showId(getSetting('sdvxId', ''));
+$('sdvxId').oninput = () => {
+  const digits = $('sdvxId').value.replace(/\D/g, '').slice(0, 8);
+  showId(digits);
+  if (!digits || digits.length === 8) setSetting('sdvxId', digits);
+};
+$('me').onclick = () => sheet.open($('profile'));
+
+sheet.setup($('profile'));
 sheet.setup(result);
 sheet.setup(finder);
 sheet.setup(viewer, () => {

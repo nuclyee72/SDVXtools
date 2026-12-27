@@ -1,5 +1,5 @@
 // 사진에서 인식용 이미지를 만들고, 필요하면 곡 정보 영역만 원본 화질로 잘라 다시 읽습니다.
-import { isLikely } from './match.js';
+import { isClear, isLikely } from './match.js';
 
 const MAX_SIDE = 1600;
 const VOTE_MS = 8000;
@@ -19,8 +19,11 @@ const better = (a, b) => ((b.found[0]?.score ?? 0) >= (a.found[0]?.score ?? 0) ?
 // 멀거나 흐리면 한 번에 확정할 만큼 읽히지 않습니다. 같은 곡이 연달아 두 번 그럴듯하면 확정합니다.
 let vote = null;
 function confirm(out) {
-  if (out.decided) vote = null;
-  else if (isLikely(out.found)) {
+  if (out.decided || isClear(out.found)) {
+    vote = null;
+    return { ...out, decided: true };
+  }
+  if (isLikely(out.found)) {
     const { id } = out.found[0], now = performance.now();
     const again = vote?.id === id && now - vote.at < VOTE_MS;
     vote = again ? null : { id, at: now };

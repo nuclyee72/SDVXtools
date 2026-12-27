@@ -2,8 +2,10 @@
 const W = 48, H = 32;
 const FLAT = 10; // 명암 차이가 이보다 작으면 볼 것이 없는 화면
 const MOVING = 32; // 직전과 이보다 많이 다르면 크게 움직이는 중(손떨림은 통과)
-const MAX_SKIP = 3; // 배경이 계속 움직여도 이만큼 넘긴 뒤에는 읽어 봅니다.
-const SAME_MS = 1500; // 이미 보여 준 곡이 그대로 있으면 천천히 확인합니다.
+const MAX_SKIP = 2; // 배경이 계속 움직여도 이만큼 넘긴 뒤에는 읽어 봅니다.
+const TICK_MS = 150; // 화면을 살피는 간격
+const REST = 0.35; // 읽는 데 걸린 시간 중 이만큼만 쉽니다(발열 조절).
+const SAME_MS = 600; // 이미 보여 준 곡이 그대로 있으면 천천히 확인합니다.
 const HINT_MS = 10_000, PAUSE_MS = 60_000, FORGET_MS = 8_000;
 
 const canvas = document.createElement('canvas');
@@ -33,7 +35,7 @@ export function createAuto({ canRun, draw, read, onFound, onState }) {
 
   async function tick() {
     if (!on || state === 'paused') return;
-    let wait = 300;
+    let wait = TICK_MS;
     try {
       if (!canRun()) { restart(); last = null; return; }
       const now = performance.now();
@@ -48,7 +50,7 @@ export function createAuto({ canRun, draw, read, onFound, onState }) {
       skipped = 0;
 
       const out = await read();
-      wait = Math.max(300, performance.now() - now); // 읽은 시간만큼 쉬어 발열을 줄입니다.
+      wait = Math.max(TICK_MS, (performance.now() - now) * REST);
       if (known && out.found[0]?.id === known) knownAt = performance.now(); // 흐리게라도 같은 곡이 계속 보이는 중
       if (!on || !canRun() || !out.decided) return; // 읽는 사이에 창이 열렸거나 확실하지 않음
       const id = out.found[0].id, same = id === known;

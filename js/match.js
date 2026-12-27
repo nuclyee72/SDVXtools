@@ -179,6 +179,11 @@ export function isLikely(c) {
   return !!c[0] && c[0].base >= 0.67 && (!c[1] || c[0].base - c[1].base >= 0.15);
 }
 
+// 다 읽고 난 뒤라면 이 정도로도 확정합니다(시험에서 틀린 적이 없는 구간).
+export function isClear(c) {
+  return !!c[0] && c[0].base >= 0.75 && (!c[1] || c[0].base - c[1].base >= 0.2);
+}
+
 // 확신도: 1위 점수가 충분하고 2위와 벌어졌는지
 export function isSure(c) {
   return !!c[0] && c[0].score >= 0.75 && (!c[1] || c[0].score - c[1].score >= 0.12);

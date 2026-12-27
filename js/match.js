@@ -174,6 +174,11 @@ export function isDecided(c) {
   return !!c[0] && c[0].base >= 0.85 && (!c[1] || c[0].base - c[1].base >= 0.2);
 }
 
+// 한 번으로 확정하기엔 모자라지만 꽤 그럴듯한지. 제목만 맞으면 0.6이라, 작곡가도 어느 정도 맞아야 넘습니다.
+export function isLikely(c) {
+  return !!c[0] && c[0].base >= 0.67 && (!c[1] || c[0].base - c[1].base >= 0.15);
+}
+
 // 확신도: 1위 점수가 충분하고 2위와 벌어졌는지
 export function isSure(c) {
   return !!c[0] && c[0].score >= 0.75 && (!c[1] || c[0].score - c[1].score >= 0.12);

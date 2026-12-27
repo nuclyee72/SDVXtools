@@ -8,7 +8,7 @@ button, .side { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 main { position: relative; height: 100dvh; overflow: hidden; }
-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 42%; }
 main { --guide: min(92vw, 78dvh, 640px); }
 #guide { position: absolute; left: 50%; top: 42%; width: var(--guide); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .5); }
 #status { position: absolute; bottom: calc(138px + env(safe-area-inset-bottom)); left: 0; right: 0; padding: 0 16px; text-align: center; }
@@ -19,9 +19,10 @@ button svg, .side svg, .grab a svg, .go svg { width: 26px; height: 26px; fill: n
 #me, #auto { position: absolute; top: calc(14px + env(safe-area-inset-top)); width: 48px; height: 48px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; color: var(--dim); }
 #me { left: 14px; color: var(--text); }
 #auto { right: 14px; }
+#zoom { position: absolute; left: 50%; top: calc(42% + var(--guide) / 3 + 16px); width: 48px; height: 48px; margin-left: -24px; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; font-weight: 600; }
 #auto[aria-checked="true"] { color: var(--accent); }
 #auto[aria-checked="true"] .off { display: none; }
-.no-camera #auto, .no-camera #guide, .no-camera video { visibility: hidden; }
+.no-camera #auto, .no-camera #zoom, .no-camera #guide, .no-camera video { visibility: hidden; }
 .busy #guide { animation: pulse .8s ease-in-out infinite alternate; }
 .busy nav { opacity: .4; pointer-events: none; }
 @keyframes pulse { to { border-color: transparent; } }

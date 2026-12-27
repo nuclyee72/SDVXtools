@@ -1,6 +1,6 @@
 import { buildIndex, isSure, search, chartUrl } from './match.js';
 import * as sheet from './sheet.js';
-import { toImage, readPhoto } from './reader.js';
+import { readLive, readPhoto } from './reader.js';
 import { jacketUrl, readyUrl, preload } from './jackets.js';
 import { getFavorites, getRecent, isFavorite, toggleFavorite, addRecent, getSetting, setSetting } from './saved.js';
 import { createAuto } from './auto.js';
@@ -29,9 +29,9 @@ worker.onerror = () => {
   for (const j of jobs.values()) j.reject(new Error('Could not start the scanner.'));
   jobs.clear();
 };
-const ask = (type, { image, rows } = {}) => new Promise((resolve, reject) => {
+const ask = (type, { image, rows, fine } = {}) => new Promise((resolve, reject) => {
   jobs.set(++seq, { resolve, reject });
-  worker.postMessage({ id: seq, type, image, rows }, image ? [image.data.buffer] : []);
+  worker.postMessage({ id: seq, type, image, rows, fine }, image ? [image.data.buffer] : []);
 });
 
 /* ---------- 카메라 ---------- */
@@ -41,10 +41,16 @@ async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) return cameraOff('Live camera is not available in this browser. Use the photo button instead.');
   starting = true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    // 멀리서도 작은 글자가 남도록 4K를 요청합니다. 지원하지 않는 기기는 가능한 만큼만 줍니다.
+    const open = (width, height) => navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: width }, height: { ideal: height } },
     });
+    stream = await open(3840, 2160).catch((e) => {
+      if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') throw e;
+      return open(1920, 1080);
+    });
+    await applyZoom();
     video.srcObject = stream;
     await video.play();
     document.body.classList.remove('no-camera');
@@ -57,6 +63,26 @@ async function startCamera() {
       : 'Could not open the camera. Use the photo button instead.');
   } finally { starting = false; }
 }
+// 기기가 카메라 줌을 지원하면 그것을 쓰고(화질 손실이 적음), 아니면 보이는 화면만 확대합니다.
+let zoom = getSetting('zoom', 1), digital = 1;
+async function applyZoom() {
+  const track = stream?.getVideoTracks()[0];
+  const range = track?.getCapabilities?.().zoom;
+  digital = zoom;
+  if (range?.min <= 1 && range.max >= 2) {
+    try {
+      await track.applyConstraints({ advanced: [{ zoom }] });
+      if (track.getSettings().zoom === zoom) digital = 1;
+    } catch { /* 화면 확대로 대신함 */ }
+  }
+  video.style.transform = digital === 1 ? '' : `scale(${digital})`;
+  $('zoom').textContent = `${zoom}×`;
+}
+$('zoom').onclick = () => {
+  zoom = zoom === 1 ? 2 : 1;
+  setSetting('zoom', zoom);
+  applyZoom();
+};
 function stopCamera() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
@@ -75,17 +101,28 @@ function guideArea() {
   const vw = video.videoWidth, vh = video.videoHeight;
   const k = Math.max(v.width / vw, v.height / vh);
   const ox = (v.width - vw * k) / 2, oy = (v.height - vh * k) / 2;
-  const pad = b.width * 0.05;
-  const x0 = Math.max(0, (b.left - v.left - pad - ox) / k), y0 = Math.max(0, (b.top - v.top - pad - oy) / k);
-  const x1 = Math.min(vw, (b.right - v.left + pad - ox) / k), y1 = Math.min(vh, (b.bottom - v.top + pad - oy) / k);
+  // 화면만 확대했을 때는 읽는 범위를 좁히지 않습니다. 흐린 글자는 넓게 읽어야 더 잘 찾습니다.
+  const px = b.width * ((digital - 1) / 2 + 0.05 * digital), py = b.height * (digital - 1) / 2 + b.width * 0.05 * digital;
+  const x0 = Math.max(0, (b.left - v.left - px - ox) / k), y0 = Math.max(0, (b.top - v.top - py - oy) / k);
+  const x1 = Math.min(vw, (b.right - v.left + px - ox) / k), y1 = Math.min(vh, (b.bottom - v.top + py - oy) / k);
   return [x0, y0, x1 - x0, y1 - y0];
 }
-const guideImage = () => toImage(video, ...guideArea());
+const DEBUG = new URLSearchParams(location.search).has('debug'); // 기기별 카메라 화질을 확인할 때 씁니다.
+let debugText = '';
+async function readGuide() {
+  const area = guideArea();
+  const out = await readLive(ask, video, ...area);
+  if (DEBUG) {
+    debugText = `${video.videoWidth}×${video.videoHeight}, ${Math.round(area[2])}px, ${out.lines.length}/${out.total}${out.cropped ? '+' : ''}, ${Math.round(out.ms)}ms`;
+    showStatus();
+  }
+  return out;
+}
 
 /* ---------- 인식 ---------- */
 let busy = false, loading = '', autoHint = '';
 // 인식 중 문구가 우선이고, 평소에는 내려받기 진행 상황을 보여 줍니다.
-const showStatus = () => { status.textContent = busy ? 'Scanning…' : loading || autoHint; };
+const showStatus = () => { status.textContent = busy ? 'Scanning…' : debugText || loading || autoHint; };
 async function recognize(read) {
   if (busy) return;
   busy = true;
@@ -112,13 +149,13 @@ const toSongs = (out, songs) => out.found.map((f) => ({ song: songs.get(f.id), s
 const auto = createAuto({
   canRun: () => document.body.dataset.ready && stream && !busy && !document.hidden && !sheet.anyOpen(),
   draw: (g, w, h) => g.drawImage(video, ...guideArea(), 0, 0, w, h),
-  read: () => ask('read', { image: guideImage() }),
+  read: readGuide,
   onFound: async (out) => {
     navigator.vibrate?.(40);
     showResult(toSongs(out, await byId), out);
   },
   onState: (s) => {
-    autoHint = { hint: 'Move closer', paused: 'Tap to resume' }[s] ?? '';
+    autoHint = { hint: 'Zoom in or move closer', paused: 'Tap to resume' }[s] ?? '';
     showStatus();
   },
 });
@@ -131,9 +168,8 @@ $('auto').onclick = () => setAuto($('auto').getAttribute('aria-checked') !== 'tr
 document.querySelector('main').addEventListener('click', () => auto.resume());
 
 $('shoot').onclick = () => recognize(async () => {
-  const image = guideImage();
   await songsReady; // 곡 목록이 워커에 먼저 전달되어야 합니다.
-  return ask('read', { image });
+  return readGuide();
 });
 $('file').onchange = (e) => {
   const f = e.target.files[0];

@@ -23,7 +23,8 @@ GitHub Actions(`.github/workflows/update.yml`)가 매주 금요일 새벽에 곡
 ## 구성
 
 - `js/ocr-worker.js`: 글자 위치 찾기와 읽기
-- `js/reader.js`: 사진 준비, 곡 정보 영역만 잘라 다시 읽기
+- `js/reader.js`: 사진 준비, 곡 정보 영역만 잘라 다시 읽기, 카메라에서는 같은 곡이 두 번 그럴듯하면 확정
+- 주소 뒤에 `?debug`를 붙이면 카메라 해상도와 읽는 시간이 화면에 나옵니다(인식이 안 되는 기기를 확인할 때).
 - `js/auto.js`: 버튼 없이 자동으로 인식하기
 - `js/saved.js`: 즐겨찾기와 최근 본 채보(기기에만 저장)
 - `js/jackets.js`: 자켓 묶음을 받아 기기에 저장하고 꺼내기

@@ -7,6 +7,7 @@ ort.env.wasm.numThreads = 1; // GitHub Pages에서는 멀티스레드에 필요�
 ort.env.logLevel = 'error';
 
 const DET_LONG = 960;
+const DET_FINE = 1344; // 멀리 있는 작은 글자를 찾을 때. 느린 대신 훨씬 잘 찾습니다.
 const REC_H = 48;
 const REC_MAX_W = 960;
 const MAX_LINES = 45;
@@ -56,8 +57,8 @@ function sample(img, o, u, v, w, h, mean, std) {
   return new ort.Tensor('float32', out, [1, 3, h, w]);
 }
 
-async function detect(det, img) {
-  const scale = DET_LONG / Math.max(img.width, img.height);
+async function detect(det, img, long) {
+  const scale = long / Math.max(img.width, img.height);
   const w = Math.max(32, Math.round((img.width * scale) / 32) * 32);
   const h = Math.max(32, Math.round((img.height * scale) / 32) * 32);
   const x = sample(img, [0, 0], [img.width, 0], [0, img.height], w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
@@ -157,10 +158,10 @@ function textArea(boxes) {
   return { x0: x0 - m, x1: x1 + m, y0: y0 - m, y1: y1 + m };
 }
 
-async function read(img) {
+async function read(img, fine) {
   const start = performance.now();
   const { chars, det, rec } = await load();
-  const boxes = (await detect(det, img))
+  const boxes = (await detect(det, img, fine ? DET_FINE : DET_LONG))
     .map((b) => ({ ...b, x: b.o[0], y: b.o[1] + b.v[1] / 2 }))
     .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_LINES);
   markStacks(boxes);
@@ -198,9 +199,9 @@ async function read(img) {
   }
   return {
     lines: lines.sort((a, b) => a.y - b.y),
-    found: found.map((f) => ({ id: f.song.id, score: f.score })),
+    found: found.map((f) => ({ id: f.song.id, score: f.score, base: f.base })),
     total: boxes.length,
-    region: region ?? textArea(boxes), decided,
+    region: region ?? textArea(boxes), anchored: !!region, decided,
     ms: performance.now() - start,
   };
 }
@@ -211,9 +212,9 @@ self.onmessage = ({ data }) => {
   if (data.rows) index = buildIndex(data.rows);
   queue = queue.then(() => handle(data));
 };
-async function handle({ id, type, image }) {
+async function handle({ id, type, image, fine }) {
   try {
-    self.postMessage({ id, result: type === 'load' ? (await load(), true) : await read(image) });
+    self.postMessage({ id, result: type === 'load' ? (await load(), true) : await read(image, fine) });
   } catch (e) {
     self.postMessage({ id, error: String(e?.message ?? e) });
   }

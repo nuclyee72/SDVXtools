@@ -49,6 +49,7 @@ export function createAuto({ canRun, draw, read, onFound, onState }) {
 
       const out = await read();
       wait = Math.max(300, performance.now() - now); // 읽은 시간만큼 쉬어 발열을 줄입니다.
+      if (known && out.found[0]?.id === known) knownAt = performance.now(); // 흐리게라도 같은 곡이 계속 보이는 중
       if (!on || !canRun() || !out.decided) return; // 읽는 사이에 창이 열렸거나 확실하지 않음
       const id = out.found[0].id, same = id === known;
       known = id; knownAt = performance.now();

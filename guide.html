@@ -174,6 +174,25 @@ function setOs(os) {
 setOs(/Android/.test(ua) ? 'android' : /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : 'pc');
 for (const b of buttons) b.onclick = () => setOs(b.dataset.set);
 
+// 옛 서비스 워커가 남아 있으면 설치 링크가 코드로만 보이므로, 새것으로 바뀐 뒤에 이동합니다.
+const updated = (async () => {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  await reg?.update();
+  const next = reg?.installing || reg?.waiting;
+  if (next) await new Promise((done) => {
+    const check = () => { if (next.state === 'activated' || next.state === 'redundant') done(); };
+    next.addEventListener('statechange', check);
+    check();
+  });
+})().catch(() => {});
+document.querySelector('a[href$=".user.js"]').onclick = async (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const { href } = e.currentTarget;
+  await Promise.race([updated, new Promise((done) => setTimeout(done, 4000))]);
+  location.href = href;
+};
+
 root.lang = navigator.language.startsWith('ko') ? 'ko' : 'en';
 document.getElementById('lang').onclick = () => { root.lang = root.lang === 'ko' ? 'en' : 'ko'; };
 

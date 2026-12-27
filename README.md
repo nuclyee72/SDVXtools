@@ -18,7 +18,7 @@ GitHub Actions(`.github/workflows/update.yml`)가 매주 금요일 새벽에 곡
 
 ## VADDICT 갱신 스크립트
 
-`userscript/sdvx-vaddict.user.js`를 Tampermonkey(PC, 안드로이드 Firefox)나 Userscripts(아이폰 Safari)에 설치하면, 앱의 `Update VADDICT`를 눌렀을 때 공식 프로필 페이지에서 VADDICT 공식 갱신 코드를 실행합니다. 로그인이 풀려 있으면 로그인 페이지로 보내고, 10분 안에 로그인하고 돌아오면 이어서 실행합니다. 로그인 정보는 읽거나 저장하지 않습니다.
+`userscript/sdvx-vaddict.user.js`를 Tampermonkey(PC, 안드로이드 Firefox)나 Userscripts(아이폰 Safari)에 설치하면, 앱의 `Update VADDICT`를 눌렀을 때 공식 프로필 페이지에서 VADDICT 공식 갱신 코드를 실행합니다. 로그인이 풀려 있으면 로그인 페이지로 보내고, 10분 안에 로그인하고 돌아오면 이어서 실행합니다. 로그인 정보는 읽거나 저장하지 않습니다. 기기별 설치 방법은 `guide.html`(앱에서는 `Update VADDICT` 옆의 `?`)에 있습니다.
 
 ## 구성
 

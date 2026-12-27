@@ -24,7 +24,7 @@ function loadPack(key) {
       if (!res) {
         res = await fetch(url);
         if (!res.ok) throw new Error(url);
-        await store.put(url, res.clone());
+        await store.put(url, res.clone()).catch(() => {}); // 저장 공간이 모자라도 이번에는 보여 줍니다.
       }
       const blob = await res.blob();
       const size = new DataView(await blob.slice(0, 4).arrayBuffer()).getUint32(0, true);

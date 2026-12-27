@@ -36,8 +36,39 @@ const ask = (type, { image, rows, fine } = {}) => new Promise((resolve, reject) 
 
 /* ---------- 카메라 ---------- */
 let stream = null, starting = false;
+let cameraOn = getSetting('camera', true); // 사용자가 직접 끈 상태는 다음에 열 때도 유지합니다.
+// 허가를 기억하지 않는 브라우저는 카메라를 새로 열 때마다 다시 묻습니다.
+// 그런 곳에서는 잠깐 쉴 때 카메라를 닫지 않고 멈춰 두었다가 이어서 씁니다.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let remembered = false, paused = false;
+async function checkRemembered() {
+  try {
+    remembered = !IOS && (await navigator.permissions.query({ name: 'camera' })).state === 'granted';
+  } catch { remembered = false; }
+}
+function pauseCamera() {
+  if (!stream || paused) return;
+  if (remembered) return stopCamera();
+  paused = true;
+  for (const t of stream.getTracks()) t.enabled = false;
+  video.pause();
+  $('shoot').disabled = true;
+}
+async function resumeCamera() {
+  const track = stream.getVideoTracks()[0];
+  if (track.readyState !== 'live') { stopCamera(); return startCamera(); } // 쉬는 동안 기기가 카메라를 닫음
+  paused = false;
+  track.enabled = true;
+  await video.play().catch(() => {});
+  $('shoot').disabled = !stream || paused;
+  // 다른 앱이 카메라를 가져가 화면이 돌아오지 않으면 새로 엽니다.
+  setTimeout(() => {
+    if (stream?.getVideoTracks()[0] === track && !paused && track.muted) { stopCamera(); startCamera(); }
+  }, 1500);
+}
 async function startCamera() {
-  if (stream || starting || sheet.isOpen(viewer)) return;
+  if (!cameraOn || starting || sheet.isOpen(viewer)) return;
+  if (stream) return paused ? resumeCamera() : undefined;
   if (!navigator.mediaDevices?.getUserMedia) return cameraOff('Live camera is not available in this browser. Use the photo button instead.');
   starting = true;
   try {
@@ -53,12 +84,15 @@ async function startCamera() {
     await applyZoom();
     video.srcObject = stream;
     await video.play();
+    await checkRemembered();
+    if (!cameraOn) return stopCamera(); // 여는 사이에 껐음
     document.body.classList.remove('no-camera');
+    $('camera').setAttribute('aria-checked', true);
     $('shoot').disabled = false;
-    if (document.hidden || sheet.isOpen(viewer)) stopCamera();
+    if (document.hidden || sheet.isOpen(viewer)) pauseCamera();
   } catch (e) {
     stopCamera();
-    cameraOff(e.name === 'NotAllowedError'
+    if (cameraOn) cameraOff(e.name === 'NotAllowedError'
       ? 'Camera access is off. Allow it in your browser settings or use the photo button.'
       : 'Could not open the camera. Use the photo button instead.');
   } finally { starting = false; }
@@ -86,13 +120,28 @@ $('zoom').onclick = () => {
 function stopCamera() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  paused = false;
   $('shoot').disabled = true;
 }
 function cameraOff(msg) {
   document.body.classList.add('no-camera');
+  $('camera').setAttribute('aria-checked', false);
   $('cameraMsg').textContent = msg;
 }
-document.addEventListener('visibilitychange', () => (document.hidden ? stopCamera() : startCamera()));
+// 열지 못한 상태에서 누르면 다시 시도합니다.
+$('camera').onclick = () => {
+  cameraOn = $('camera').getAttribute('aria-checked') !== 'true';
+  setSetting('camera', cameraOn);
+  if (cameraOn) {
+    $('camera').setAttribute('aria-checked', true);
+    startCamera();
+  } else {
+    stopCamera();
+    cameraOff('');
+  }
+};
+if (!cameraOn) cameraOff('');
+document.addEventListener('visibilitychange', () => (document.hidden ? pauseCamera() : startCamera()));
 
 /* ---------- 이미지 준비 ---------- */
 // 화면의 가이드 위치를 카메라 원본 좌표로 바꿉니다(object-fit: cover).
@@ -147,7 +196,7 @@ const toSongs = (out, songs) => out.found.map((f) => ({ song: songs.get(f.id), s
 
 /* ---------- 자동 인식 ---------- */
 const auto = createAuto({
-  canRun: () => document.body.dataset.ready && stream && !busy && !document.hidden && !sheet.anyOpen(),
+  canRun: () => document.body.dataset.ready && stream && !paused && !busy && !document.hidden && !sheet.anyOpen(),
   draw: (g, w, h) => g.drawImage(video, ...guideArea(), 0, 0, w, h),
   read: readGuide,
   onFound: async (out) => {
@@ -350,7 +399,7 @@ function openViewer(title, url) {
   };
   $('frame').replaceChildren(f);
   sheet.open(viewer);
-  stopCamera();
+  pauseCamera();
 }
 
 /* ---------- 내 프로필 ---------- */

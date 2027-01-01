@@ -30,7 +30,7 @@ GitHub Actions(`.github/workflows/update.yml`)가 매주 금요일 새벽에 곡
 - `js/auto.js`: 버튼 없이 자동으로 인식하기
 - `js/saved.js`: 즐겨찾기와 최근 본 채보(기기에만 저장)
 - `js/jackets.js`: 자켓 묶음을 받아 기기에 저장하고 꺼내기
-- `js/match.js`: 읽은 글자와 곡 목록 비교, 검색
+- `js/match.js`: 읽은 글자와 곡 목록 비교, 검색. 검색창에 `18`을 적으면 18.0~18.9 전체, `18.0`이나 `18,0`이면 그 레벨만 찾습니다.
 - `js/app.js`: 카메라와 화면
 - `js/sheet.js`: 아래에서 올라오는 시트(열기, 끌어 내리기, 뒤로가기)
 - `sw.js`: 오프라인 저장. `models/`나 `vendor/`를 바꾸면 `HEAVY` 버전을 올려야 합니다.

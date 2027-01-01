@@ -26,5 +26,13 @@ export function addRecent(id, code) {
   recent = [[id, code], ...recent.filter(([i, c]) => i !== id || c !== code)].slice(0, MAX_RECENT);
   save('recent', recent);
 }
+export function removeRecent(id, code) {
+  recent = recent.filter(([i, c]) => i !== id || c !== code);
+  save('recent', recent);
+}
+export function clearRecent() {
+  recent = [];
+  save('recent', recent);
+}
 export const getSetting = (key, fallback) => load(key, fallback);
 export const setSetting = save;

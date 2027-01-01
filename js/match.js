@@ -93,6 +93,14 @@ export function parseLevel(raw, i) {
   };
 }
 
+// 레벨 입력을 조건으로 바꿉니다. 18은 18.0~18.9 전체, 18.0(또는 18,0)은 그 레벨만. 잘못된 입력이면 null.
+export function levelFilter(text) {
+  const m = text.normalize('NFKC').trim().replace(',', '.').match(/^(\d{1,2})(?:\.(\d?))?$/);
+  if (!m) return null;
+  if (!m[2]) return (level) => Math.floor(level) === Number(m[1]);
+  return (level) => Number(level) === Number(`${m[1]}.${m[2]}`);
+}
+
 export const chartUrl = (id, code) => `https://sdvx.in/sdvx/_/viewer/?id=${id}${code}`;
 
 export function buildIndex(rows) {

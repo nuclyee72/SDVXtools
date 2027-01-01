@@ -51,12 +51,20 @@
 
 <dialog id="search" class="sheet" aria-label="Search songs">
   <header class="grab">
-    <input id="query" type="search" placeholder="Title or artist" aria-label="Title or artist" autocomplete="off">
+    <input id="query" type="search" placeholder="Title, artist or level" aria-label="Title, artist or level" autocomplete="off">
     <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
+  <div id="levelPick">
+    <button id="levelToggle" type="button" aria-expanded="false" aria-controls="levels">Level<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+    <div id="levels" hidden></div>
+  </div>
   <div id="tabs"><button type="button" data-tab="favorites" aria-label="Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button><button type="button" data-tab="recent" aria-label="Recent charts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2.2"/></svg></button></div>
   <div class="body" tabindex="-1" autofocus>
-    <p id="searchNote" class="note" role="status"></p>
+    <div id="listTop">
+      <p id="searchNote" class="note" role="status"></p>
+      <button id="levelSort" type="button" hidden></button>
+      <button id="clearRecent" type="button" hidden>Clear all</button>
+    </div>
     <ul id="searchList"></ul>
   </div>
 </dialog>
@@ -67,7 +75,7 @@
     <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
   <div class="body">
-    <a id="vaddict" class="go" target="_blank" rel="noopener noreferrer">VADDICT</a>
+    <a id="vaddict" class="go" target="_blank" rel="noopener noreferrer">VADDICT<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5h6v6M19.5 4.5l-9 9M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4"/></svg></a>
     <a class="go" href="https://p.eagate.573.jp/game/sdvx/vii/playdata/profile/index.html" target="_blank" rel="noopener noreferrer">SDVX profile<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5h6v6M19.5 4.5l-9 9M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4"/></svg></a>
     <!-- VADDICT 갱신은 잠시 숨김. 다시 보이려면 hidden을 지웁니다. -->
     <div class="pair" hidden>

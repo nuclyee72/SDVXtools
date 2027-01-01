@@ -1,8 +1,8 @@
-import { buildIndex, isSure, search, chartUrl } from './match.js';
+import { buildIndex, isSure, search, chartUrl, levelFilter } from './match.js';
 import * as sheet from './sheet.js';
 import { readLive, readPhoto } from './reader.js';
 import { jacketUrl, readyUrl, preload } from './jackets.js';
-import { getFavorites, getRecent, isFavorite, toggleFavorite, addRecent, getSetting, setSetting } from './saved.js';
+import { getFavorites, getRecent, isFavorite, toggleFavorite, addRecent, removeRecent, clearRecent, getSetting, setSetting } from './saved.js';
 import { createAuto } from './auto.js';
 
 const $ = (id) => document.getElementById(id);
@@ -295,12 +295,31 @@ function chartButton(song, c) {
   } else b.title = 'No chart available';
   return b;
 }
-// 최근 본 채보: 그 난이도 하나만 오른쪽에 둡니다.
-function recentCard(song, chart) {
+// 난이도 하나만 오른쪽에 둔 카드(최근 본 채보, 레벨 검색)
+function chartCard(song, chart) {
   const card = songCard(song);
   card.querySelector('.charts').remove();
-  card.querySelector('.star').replaceWith(chartButton(song, chart));
-  card.classList.add('recent');
+  card.querySelector('.star').before(chartButton(song, chart));
+  card.classList.add('one');
+  return card;
+}
+// 최근 본 채보: 즐겨찾기 아래에 삭제 버튼을 둡니다.
+function recentCard(song, chart) {
+  const card = chartCard(song, chart);
+  const del = el('button', 'del');
+  del.type = 'button';
+  del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  del.setAttribute('aria-label', `Remove from recent: ${song.title} ${chart.name} ${chart.level}`);
+  del.onclick = () => {
+    removeRecent(song.id, chart.code);
+    const near = card.nextElementSibling ?? card.previousElementSibling;
+    card.remove();
+    if (near) near.querySelector('.del').focus({ preventScroll: true });
+    else renderSearch();
+  };
+  const acts = el('div', 'acts'), s = card.querySelector('.star');
+  s.replaceWith(acts);
+  acts.append(s, del);
   return card;
 }
 function songCard(song, tag = 'li') {
@@ -340,9 +359,9 @@ $('more').onclick = () => expand(!$('others').classList.contains('open'));
 
 /* ---------- 검색 ---------- */
 const PAGE = 30; // 한 번에 그리는 곡 수. 아래로 내리면 이어서 그립니다.
-let rest = [];
+let rest = []; // 아직 그리지 않은 카드를 만드는 함수들
 function drawMore() {
-  $('searchList').append(...rest.splice(0, PAGE).map((s) => songCard(s)));
+  $('searchList').append(...rest.splice(0, PAGE).map((draw) => draw()));
 }
 finder.querySelector('.body').onscroll = (e) => {
   const b = e.target;
@@ -350,33 +369,46 @@ finder.querySelector('.body').onscroll = (e) => {
 };
 function openSearch(from) {
   $('query').value = '';
+  openLevels(false);
   renderSearch();
   sheet.open(finder, from);
   // 저장한 곡이 있으면 키보드가 목록을 가리지 않게 둡니다.
   if (from || !(getFavorites().length || getRecent().length)) $('query').focus();
 }
 async function renderSearch() {
-  const q = $('query').value;
-  const typing = !!q.trim();
+  const q = $('query').value, typing = !!q.trim();
   $('tabs').hidden = typing;
+  markLevel();
   try {
     const [songs, all] = await Promise.all([byId, songsReady]);
     if (q !== $('query').value) return;
-    let cards = [], note = '';
+    let note = '', sortable = false, clearable = false;
     rest = [];
-    if (typing) {
-      rest = search(all, q, Infinity).map((h) => h.song);
+    // 레벨 숫자만 적으면 레벨로 찾습니다. 그런 레벨이 없는 숫자(예: 666)는 제목으로 찾습니다.
+    const fits = levelFilter(q);
+    const list = fits ? all.flatMap((s) => s.charts.filter((c) => fits(c.level)).map((c) => [s, c])) : [];
+    if (list.length) {
+      list
+        .sort(([, a], [, b]) => (levelDesc ? b.level - a.level : a.level - b.level));
+      rest = list.map(([s, c]) => () => chartCard(s, c));
+      sortable = list.length > 1;
+      note = `${list.length} chart${list.length > 1 ? 's' : ''}`;
+    } else if (typing) {
+      rest = search(all, q, Infinity).map((h) => () => songCard(h.song));
       if (!rest.length) note = 'No results';
     } else if (tab === 'recent') {
-      cards = getRecent().map(([id, code]) => [songs.get(id), songs.get(id)?.charts.find((c) => c.code === code)])
-        .filter(([s, c]) => s && c).map(([s, c]) => recentCard(s, c));
-      if (!cards.length) note = 'No recent charts';
+      rest = getRecent().map(([id, code]) => [songs.get(id), songs.get(id)?.charts.find((c) => c.code === code)])
+        .filter(([s, c]) => s && c).map(([s, c]) => () => recentCard(s, c));
+      clearable = !!rest.length;
+      if (!rest.length) note = 'No recent charts';
     } else {
-      rest = getFavorites().map((id) => songs.get(id)).filter(Boolean);
+      rest = getFavorites().map((id) => songs.get(id)).filter(Boolean).map((s) => () => songCard(s));
       if (!rest.length) note = 'No favorites';
     }
     $('searchNote').textContent = note;
-    $('searchList').replaceChildren(...cards);
+    $('levelSort').hidden = !sortable;
+    $('clearRecent').hidden = !clearable;
+    $('searchList').replaceChildren();
     drawMore();
     finder.querySelector('.body').scrollTop = 0;
   } catch (e) { $('searchNote').textContent = e.message; }
@@ -390,10 +422,51 @@ function setTab(name) {
 setTab(getSetting('tab', 'favorites'));
 for (const b of $('tabs').children) b.onclick = () => { setTab(b.dataset.tab); renderSearch(); };
 $('query').oninput = renderSearch;
+
+// 펼쳐서 고르는 레벨 버튼. 누르면 검색창에 그 레벨을 적습니다.
+function openLevels(on) {
+  $('levels').hidden = !on;
+  $('levelToggle').setAttribute('aria-expanded', on);
+}
+function markLevel() {
+  const q = $('query').value.normalize('NFKC').trim().replace(',', '.');
+  for (const b of $('levels').querySelectorAll('button')) b.setAttribute('aria-pressed', b.textContent === q);
+}
+for (const row of [['16', '17', '17.5'], ...['18', '19', '20'].map((n) => [n, ...Array.from({ length: 10 }, (_, i) => `${n}.${i}`)])]) {
+  const box = el('div', row.length > 3 ? 'tens' : '');
+  for (const level of row) {
+    const b = el('button', '', level);
+    b.type = 'button';
+    b.setAttribute('aria-label', level.includes('.') ? `Level ${level}` : `Level ${level}, all`);
+    b.onclick = () => {
+      $('query').value = b.getAttribute('aria-pressed') === 'true' ? '' : level; // 고른 것을 다시 누르면 해제
+      openLevels(false);
+      $('levelToggle').focus({ preventScroll: true });
+      renderSearch();
+    };
+    box.append(b);
+  }
+  $('levels').append(box);
+}
+$('levelToggle').onclick = () => openLevels($('levels').hidden);
+let levelDesc;
+function setLevelSort(desc) {
+  levelDesc = desc;
+  setSetting('levelDesc', desc);
+  $('levelSort').textContent = desc ? 'High → Low' : 'Low → High';
+  $('levelSort').setAttribute('aria-label', `Sort by level: ${desc ? 'high to low' : 'low to high'}`);
+}
+setLevelSort(getSetting('levelDesc', false));
+$('levelSort').onclick = () => { setLevelSort(!levelDesc); renderSearch(); };
+$('clearRecent').onclick = () => {
+  if (!confirm('Clear all recent charts?')) return;
+  clearRecent();
+  renderSearch();
+};
 $('find').onclick = () => openSearch();
 $('toSearch').onclick = () => openSearch(result);
 
-/* ---------- 채보·VADDICT 창 ---------- */
+/* ---------- 채보 창 ---------- */
 function openViewer(title, url) {
   $('viewerTitle').textContent = title;
   $('viewerOut').href = url;
@@ -429,11 +502,6 @@ $('help').onclick = (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   openViewer('Update VADDICT', $('help').href);
-};
-$('vaddict').onclick = (e) => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey) return; // PC에서 새 탭으로 열기
-  e.preventDefault();
-  openViewer('VADDICT', $('vaddict').href);
 };
 
 sheet.setup($('profile'));

@@ -84,7 +84,15 @@ h3 { font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
 .star { color: var(--dim); }
 .star[aria-pressed="true"] { color: var(--accent); }
 .star[aria-pressed="true"] svg { fill: currentColor; }
-.recent .chart { flex: none; width: 72px; }
+.one .top { gap: 10px; }
+.one .chart { flex: none; width: 64px; }
+.one span.chart { background: none; border: 1px dashed var(--line); color: var(--dim); }
+.acts { flex: none; display: grid; margin-right: -8px; }
+.acts .star { margin: 0; }
+.del { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: var(--dim); }
+.del svg { width: 20px; height: 20px; }
+#listTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#listTop button { flex: none; min-height: 44px; margin-left: auto; padding: 0 14px; background: none; border: 1px solid var(--line); border-radius: 12px; }
 .meta { color: var(--dim); font-size: .9rem; overflow-wrap: anywhere; }
 .charts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
 .chart { min-height: 54px; display: grid; place-content: center; text-align: center; line-height: 1.2; border-radius: 10px; text-decoration: none; color: #fff; }
@@ -114,6 +122,18 @@ h3 { font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
 #tabs button { min-height: 48px; display: grid; place-items: center; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); }
 #tabs button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
 .body:focus { outline: none; }
+#levelPick { flex: none; padding: 4px 18px; }
+#levelToggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: none; border: 0; border-radius: 12px; color: var(--dim); }
+#levelToggle svg { width: 22px; height: 22px; transition: transform .2s; }
+#levelToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+#levels { display: grid; gap: 12px; padding: 4px 0 10px; max-height: 60dvh; overflow-y: auto; }
+#levels div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#levels .tens { grid-template-columns: 1.25fr repeat(5, 1fr); }
+#levels .tens button:first-child { grid-row: span 2; }
+#levels button { min-width: 0; min-height: 42px; padding: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; }
+#levels div button:first-child, #levels div:first-child button { font-weight: 600; }
+#levels button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+#levels button:focus-visible, #levelToggle:focus-visible { outline-offset: -2px; }
 #query { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 
 #profile { height: auto; }
